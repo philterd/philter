@@ -359,6 +359,33 @@ class OfficeDocumentsApiIT {
     }
 
     @Test
+    @DisplayName("Redactions in an Excel workbook are recorded in the ledger at their offset within the cell, sync and queued")
+    void excelRedactionsAreLedgered() throws Exception {
+        final String context = "excel-" + UUID.randomUUID().toString().substring(0, 8);
+        final HttpResponse<String> created = send(authenticated("/api/contexts").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"" + context + "\",\"ledger\":true}")).build());
+        assertTrue(created.statusCode() == 200 || created.statusCode() == 201, created.body());
+        final byte[] workbook = OfficeDocuments.xlsxTable("Sheet1",
+                new String[][]{{"SSN", "Notes"}, {SSN, "Patient SSN " + SSN}});
+
+        final HttpResponse<byte[]> sync = redact("?p=ssn-only&c=" + context + "&async=false&filename=a.xlsx", XLSX, workbook);
+        assertEquals(200, sync.statusCode(), new String(sync.body()));
+        final String queued = gson.fromJson(new String(redact("?p=ssn-only&c=" + context + "&filename=b.xlsx", XLSX, workbook)
+                .body()), JsonObject.class).get("documentId").getAsString();
+        assertEquals("COMPLETE", awaitStatus(queued));
+
+        for (final String documentId : new String[]{sync.headers().firstValue("X-Document-Id").orElseThrow(), queued}) {
+            final HttpResponse<String> ledger = send(authenticated("/api/ledger/" + documentId).GET().build());
+            assertEquals(200, ledger.statusCode(), ledger.body());
+            assertTrue(gson.fromJson(ledger.body(), JsonObject.class).get("hashChainValid").getAsBoolean(), ledger.body());
+            assertEquals(2, ledger.body().split("\"type\":\"ssn\"", -1).length - 1, ledger.body());
+            // One SSN fills its cell; the other follows "Patient SSN " in its cell.
+            assertTrue(ledger.body().contains("\"type\":\"ssn\",\"replacement\":\"{{{REDACTED-ssn}}}\",\"startPosition\":0"), ledger.body());
+            assertTrue(ledger.body().contains("\"type\":\"ssn\",\"replacement\":\"{{{REDACTED-ssn}}}\",\"startPosition\":12"), ledger.body());
+        }
+    }
+
+    @Test
     @DisplayName("A policy with an invalid config.word or config.excel value is refused when it is created or updated")
     void invalidSettingsAreRefused() throws Exception {
         final String invalidWord = "{\"identifiers\":{\"ssn\":{}},\"config\":{\"word\":{\"comments\":\"keep\"}}}";

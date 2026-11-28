@@ -90,6 +90,75 @@ public final class OfficeDocuments {
         return zip(entries);
     }
 
+    /** An Excel workbook with one worksheet named {@code sheetName} holding {@code rows} as inline strings. */
+    public static byte[] xlsxTable(final String sheetName, final String[][] rows) {
+        final String s = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        final StringBuilder data = new StringBuilder();
+        for (int r = 0; r < rows.length; r++) {
+            data.append("<row r=\"").append(r + 1).append("\">");
+            for (int c = 0; c < rows[r].length; c++) {
+                data.append("<c r=\"").append((char) ('A' + c)).append(r + 1).append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
+                        .append(escape(rows[r][c])).append("</t></is></c>");
+            }
+            data.append("</row>");
+        }
+        final Map<String, String> entries = new LinkedHashMap<>();
+        entries.put("[Content_Types].xml", contentTypes(
+                override("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml")
+                        + override("/xl/worksheets/sheet1.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml")));
+        entries.put("_rels/.rels", rels(rel("rId1", REL + "/officeDocument", "xl/workbook.xml")));
+        entries.put("xl/workbook.xml", "<workbook xmlns=\"" + s + "\" xmlns:r=\"" + REL + "\">"
+                + "<sheets><sheet name=\"" + escape(sheetName) + "\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+        entries.put("xl/_rels/workbook.xml.rels", rels(rel("rId1", REL + "/worksheet", "worksheets/sheet1.xml")));
+        entries.put("xl/worksheets/sheet1.xml", "<worksheet xmlns=\"" + s + "\"><sheetData>" + data + "</sheetData></worksheet>");
+        return zip(entries);
+    }
+
+    /**
+     * The text of each cell of the workbook's first worksheet, by row and column, from shared strings, inline strings,
+     * or the stored value. A missing cell is empty.
+     */
+    public static java.util.List<java.util.List<String>> cells(final byte[] xlsx) {
+        final java.util.List<String> shared = new java.util.ArrayList<>();
+        if (entryNames(xlsx).contains("xl/sharedStrings.xml")) {
+            final java.util.regex.Matcher si = java.util.regex.Pattern.compile("<si>(.*?)</si>", java.util.regex.Pattern.DOTALL)
+                    .matcher(entry(xlsx, "xl/sharedStrings.xml"));
+            while (si.find()) {
+                shared.add(textOf(si.group(1)));
+            }
+        }
+        final java.util.List<java.util.List<String>> rows = new java.util.ArrayList<>();
+        final java.util.regex.Matcher cell = java.util.regex.Pattern
+                .compile("<c r=\"([A-Z]+)(\\d+)\"([^>]*?)(?:/>|>(.*?)</c>)", java.util.regex.Pattern.DOTALL)
+                .matcher(entry(xlsx, "xl/worksheets/sheet1.xml"));
+        while (cell.find()) {
+            final int row = Integer.parseInt(cell.group(2)) - 1;
+            final int column = cell.group(1).charAt(0) - 'A';
+            final String attributes = cell.group(3);
+            final String body = cell.group(4) == null ? "" : cell.group(4);
+            final String value;
+            if (attributes.contains("t=\"s\"")) {
+                value = shared.get(Integer.parseInt(textOf(body).trim()));
+            } else {
+                value = textOf(body.replaceAll("<f>.*?</f>", ""));
+            }
+            while (rows.size() <= row) {
+                rows.add(new java.util.ArrayList<>());
+            }
+            final java.util.List<String> values = rows.get(row);
+            while (values.size() <= column) {
+                values.add("");
+            }
+            values.set(column, value);
+        }
+        return rows;
+    }
+
+    private static String textOf(final String xml) {
+        return xml.replaceAll("<[^>]+>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+                .replace("&apos;", "'").replace("&amp;", "&");
+    }
+
     /**
      * A Word document whose body paragraph has a comment, a tracked deletion, and a hidden run, with a header, so each
      * {@code config.word} setting has something to change. The comment says {@code "Ask about " + value}, the deletion

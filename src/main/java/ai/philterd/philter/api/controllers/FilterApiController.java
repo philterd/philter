@@ -351,6 +351,45 @@ public class FilterApiController extends AbstractApiController {
     /** RTF documents, as some clients label them. */
     public static final String TEXT_RTF = "text/rtf";
 
+    /** CSV documents, and the type every redacted CSV document is returned as. */
+    public static final String CSV = "text/csv";
+
+    @Operation(
+            summary = "Filter a CSV document and receive a redacted CSV document in return.",
+            description = "Redacts each field on its own, so a match never crosses a delimiter. The policy's config.csv "
+                    + "sets the delimiter, quote, and encoding, and its tabular entry without a worksheet sets column "
+                    + "rules. Fields are not checked for spreadsheet formulas. Asynchronous by default. Returns 202 "
+                    + "Accepted with `{\"documentId\":...}` and a `Location: /api/documents/{documentId}` header. Append "
+                    + "`?async=false` to receive the redacted document inline (200 OK)."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Redacted CSV document (synchronous path)."),
+            @ApiResponse(responseCode = "202", description = "Job accepted; poll /api/documents/{documentId}/status and download from /api/documents/{documentId}."),
+            @ApiResponse(responseCode = "404", description = "The named policy does not exist."),
+            @ApiResponse(responseCode = "401", description = "Unauthorized.")
+    })
+    @RequiresScope(ApiKeyScope.REDACT)
+    @RequestMapping(value = "/api/filter", method = RequestMethod.POST, produces = CSV, consumes = CSV)
+    public @ResponseBody ResponseEntity<byte[]> filterCsvAsCsv(
+            final @RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,
+            @RequestParam(value = "c", defaultValue = "") String context,
+            @RequestParam(value = "p", defaultValue = "default") String policyName,
+            @RequestParam(value = "async", defaultValue = "true") boolean async,
+            @RequestParam(value = "filename", required = false) String filename,
+            @RequestParam(value = "sign", defaultValue = "false") boolean sign,
+            @Parameter(description = LEFTOVER_CHECK_PARAMETER)
+            @RequestParam(value = "leftover_check", defaultValue = "false") boolean leftoverCheck,
+            @Parameter(description = FAIRNESS_KEY_PARAMETER)
+            @RequestParam(value = "fairness_key", required = false) String fairnessKey,
+            final HttpServletRequest request,
+            @RequestBody byte[] body) throws Exception {
+
+        LOGGER.info("Received uploaded CSV document. async={}", async);
+        return filterDocument(authorizationHeader, context, policyName, async, filename, sign, fairnessKey, request, body,
+                MimeType.TEXT_CSV, CSV, leftoverCheck);
+
+    }
+
     @Operation(
             summary = "Filter an RTF document and receive a redacted RTF document in return.",
             description = "Accepts application/rtf or text/rtf and returns application/rtf. The policy's config.word settings "
@@ -462,7 +501,7 @@ public class FilterApiController extends AbstractApiController {
                 mimeType, mimeType.getValue(), leftoverCheck);
     }
 
-    /** A Word, Excel, or email document, returned as {@code outputMimeType}. */
+    /** A Word, Excel, RTF, CSV, or email document, returned as {@code outputMimeType}. */
     private ResponseEntity<byte[]> filterDocument(final String authorizationHeader, final String context, final String policyName,
                                                   final boolean async, final String filename, final boolean sign,
                                                   final String fairnessKey, final HttpServletRequest request,
@@ -609,6 +648,8 @@ public class FilterApiController extends AbstractApiController {
         } else if (ai.philterd.philter.services.filtering.EmailInputValidator.declaredFormat(inputMimeType) != null) {
             ai.philterd.philter.services.filtering.EmailInputValidator.validate(body,
                     ai.philterd.philter.services.filtering.EmailInputValidator.declaredFormat(inputMimeType));
+        } else if (inputMimeType == MimeType.TEXT_CSV) {
+            // Read with the policy's config.csv, so its limits and encoding are checked when it is redacted.
         } else {
             final var officeType = ai.philterd.philter.services.filtering.OfficeInputValidator.declaredType(inputMimeType);
             ai.philterd.philter.services.filtering.OfficeInputValidator.validate(body, officeType);

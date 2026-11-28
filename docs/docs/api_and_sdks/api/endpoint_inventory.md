@@ -37,6 +37,7 @@ JSON responses use `application/json`; dates in API response objects use ISO 860
 | POST | `/api/filter` | application/vnd.openxmlformats-officedocument.wordprocessingml.document | `redact` | [Details](filtering_api.md) |
 | POST | `/api/filter` | application/zip | `redact` | [Details](filtering_api.md) |
 | POST | `/api/filter` | message/rfc822 | `redact` | [Details](filtering_api.md) |
+| POST | `/api/filter` | text/csv | `redact` | [Details](filtering_api.md) |
 | POST | `/api/filter` | text/plain | `redact` | [Details](filtering_api.md) |
 | GET | `/api/health` | application/json | `Public` | [Details](public_api.md) |
 | GET | `/api/holds` | application/json | `holds:read` | [Details](legal_holds_api.md) |

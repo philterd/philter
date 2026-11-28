@@ -14,6 +14,22 @@ Uses Phileas 4.6.0.
 
 ### Added
 
+- **CSV redaction:** `POST /api/filter` accepts CSV documents as `text/csv` and returns `text/csv`,
+  synchronously or queued, with policies, contexts, and the ledger as for other documents
+  ([#223](https://github.com/philterd/philter/issues/223)). Each field is redacted on its own, so a match
+  no longer crosses a delimiter, and every row and column is kept. The policy's `config.csv` sets the
+  delimiter, quote, and encoding. A body declared as `text/csv` that is another supported format is
+  refused with `415`, a document over `CSV_MAX_ROWS`, `CSV_MAX_FIELDS_PER_ROW`, or
+  `CSV_MAX_FIELD_CHARACTERS` with `413`, and one not valid in its encoding with `400`; a queued document
+  fails with the same message. Output is not escaped for spreadsheets: a field that starts with `=`, `+`,
+  `-`, or `@` is kept as it is. A CSV document sent as `text/plain` is still redacted as text.
+- **Column rules:** a policy's `tabular` section sets rules per column for Excel workbooks and CSV
+  documents sent as `text/csv`: `redact` replaces every value in a column with no detection, `ignore`
+  leaves it unchanged, and `filter` scans it with only the named filters. `unlistedColumns` decides the
+  columns without a rule. A queued document uses the column rules of the policy version in force when it
+  was accepted ([#223](https://github.com/philterd/philter/issues/223)). Detection in scanned columns is
+  probabilistic; validate the output against your own data. See
+  [Column Rules](docs/docs/redaction/redacting_documents.md#column-rules).
 - **Word and Excel redaction:** `POST /api/filter` accepts Word (`.docx`) and Excel (`.xlsx`) documents
   and returns an editable document of the same format, synchronously or queued, with policies,
   contexts, and the ledger as for PDF ([#213](https://github.com/philterd/philter/issues/213)). A body

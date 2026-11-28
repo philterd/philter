@@ -51,4 +51,11 @@ class RedactionWorkerFailureMessageTest {
         assertFalse(RedactionWorker.failureMessage(new IOException("internal detail")).contains("internal detail"));
     }
 
+    @Test
+    void aCsvOverALimitKeepsItsMessage() {
+        final String limit = "A row of the CSV document has more than 10000 fields.";
+        assertTrue(RedactionWorker.callerCaused(new ai.philterd.phileas.services.csv.CsvLimitExceededException(limit)));
+        assertEquals(limit, RedactionWorker.failureMessage(new ai.philterd.phileas.services.csv.CsvLimitExceededException(limit)));
+    }
+
 }

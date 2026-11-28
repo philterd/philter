@@ -15,6 +15,7 @@
  */
 package ai.philterd.philter.api.exceptions;
 
+import ai.philterd.phileas.services.csv.CsvLimitExceededException;
 import ai.philterd.phileas.services.pdf.PdfLimitExceededException;
 import ai.philterd.phileas.services.filters.ai.pheye.PhEyeUnavailableException;
 import ai.philterd.philter.data.services.AdministratorChangeInProgressException;
@@ -170,14 +171,14 @@ public class RestApiExceptions {
 		write(response, HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
 	}
 
-	@ExceptionHandler({PayloadTooLargeException.class, PdfLimitExceededException.class})
+	@ExceptionHandler({PayloadTooLargeException.class, PdfLimitExceededException.class, CsvLimitExceededException.class})
 	@ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
 	@ApiResponse(responseCode = "413", description = "Content Too Large", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
 			schema = @Schema(implementation = GenericResponse.class)))
 	public void handlePayloadTooLargeException(final RuntimeException ex, final HttpServletResponse response)
 			throws IOException {
 		// The caller sent too much data, or a PDF with more pages or larger pages than PDF_MAX_PAGES and
-		// PDF_MAX_PIXELS_PER_PAGE allow, which is a client error. Without this it reached the catch-all below
+		// PDF_MAX_PIXELS_PER_PAGE allow, or a CSV over a CSV_MAX_* limit, which is a client error. Without this it reached the catch-all below
 		// and came back as a 500 that named nothing.
 		write(response, HttpStatus.PAYLOAD_TOO_LARGE, ex.getMessage());
 	}

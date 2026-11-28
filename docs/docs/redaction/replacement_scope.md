@@ -39,6 +39,7 @@ Under `DOCUMENT` scope, one redaction request body is one document, and everythi
 * **Plain text:** the whole body.
 * **PDF:** every page.
 * **Word, Excel, and RTF:** every part of the document.
+* **CSV:** every field of the document.
 * **Email (`.eml` and `.msg`):** the message body and all of its attachments.
 
 Values are matched exactly, so `John Smith` and `J. Smith` get different replacements.

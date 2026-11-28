@@ -26,6 +26,7 @@ import ai.philterd.phileas.services.disambiguation.vector.InMemoryVectorService;
 import ai.philterd.phileas.services.disambiguation.vector.VectorService;
 import ai.philterd.phileas.policy.config.Email;
 import ai.philterd.phileas.services.email.EncryptedEmailException;
+import ai.philterd.phileas.services.filters.filtering.CsvFilterService;
 import ai.philterd.phileas.services.filters.filtering.EmailFilterService;
 import ai.philterd.phileas.services.filters.filtering.OoxmlFilterService;
 import ai.philterd.phileas.services.filters.filtering.PdfFilterService;
@@ -128,6 +129,7 @@ public class RedactionService {
     private final ConcurrentMap<Boolean, OoxmlFilterService> ooxmlFilterServices = new ConcurrentHashMap<>();
     private final ConcurrentMap<Boolean, EmailFilterService> emailFilterServices = new ConcurrentHashMap<>();
     private final ConcurrentMap<Boolean, RtfFilterService> rtfFilterServices = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Boolean, CsvFilterService> csvFilterServices = new ConcurrentHashMap<>();
 
     // Initializing this as static for the same reasons.
     private static final PoolingHttpClientConnectionManager connectionManager = createConnectionManager();
@@ -233,6 +235,11 @@ public class RedactionService {
     private RtfFilterService rtfFilterService(final boolean disambiguationEnabled) {
         return rtfFilterServices.computeIfAbsent(disambiguationEnabled,
                 flag -> new RtfFilterService(phileasConfigurationCache.get(flag), httpClient));
+    }
+
+    private CsvFilterService csvFilterService(final boolean disambiguationEnabled) {
+        return csvFilterServices.computeIfAbsent(disambiguationEnabled,
+                flag -> new CsvFilterService(phileasConfigurationCache.get(flag), httpClient));
     }
 
     private EmailFilterService emailFilterService(final boolean disambiguationEnabled) {
@@ -517,6 +524,19 @@ public class RedactionService {
             } catch (final RtfFormatException e) {
                 // The validator reads the document first, so this is only a backstop.
                 throw new BadRequestException("The RTF document cannot be read: " + e.getMessage());
+            }
+
+        } else if(mimeType == MimeType.TEXT_CSV) {
+
+            try {
+                filterResult = csvFilterService(disambiguationEnabled).filter(phileasPolicy, phileasContextService,
+                        vectorService, effectiveContextName, body, MimeType.TEXT_CSV, options);
+            } catch (final IllegalArgumentException e) {
+                // A document that is not valid in config.csv's encoding. Any other is not the caller's.
+                if (e.getCause() instanceof java.nio.charset.CharacterCodingException) {
+                    throw new BadRequestException(e.getMessage());
+                }
+                throw e;
             }
 
         } else {

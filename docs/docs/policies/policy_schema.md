@@ -20,7 +20,8 @@ A policy is a JSON object. Philter requires a non-empty `identifiers` object; al
   "ignored": [ ],
   "ignoredPatterns": [ ],
   "graphical": { },
-  "generators": { }
+  "generators": { },
+  "tabular": { }
 }
 ```
 
@@ -35,6 +36,7 @@ A policy is a JSON object. Philter requires a non-empty `identifiers` object; al
 | `ignoredPatterns` | array | Named regex patterns to ignore globally. |
 | `graphical` | object | Fixed bounding-box redaction for images and PDFs. |
 | `generators` | object | Named replacement generators referenced by the `MAP_REPLACE` strategy's `generator` property (see [Generators](#generators)). |
+| `tabular` | object | Column rules for Excel workbooks and CSV documents (see [`tabular`](#tabular)). |
 
 ## `config`
 
@@ -47,6 +49,7 @@ Global configuration settings.
 | `word` | object | Handling of headers and footers, comments, tracked changes, hidden text, charts, embedded objects, and document properties in Word documents, and in RTF documents where RTF has the part. |
 | `excel` | object | Handling of print headers and footers, charts, formula caches, pivot caches, embedded objects, and document properties in Excel workbooks. |
 | `email` | object | Header, attachment, and inline image handling for email messages. |
+| `csv` | object | How CSV documents are read and written: delimiter, quote, and encoding. |
 | `review` | object | Selecting requests for human review: a sampling rate and the leftover check. |
 | `postFilters` | object | Post-processing applied to redacted output. |
 | `analysis` | object | Analysis feature settings. |
@@ -112,6 +115,16 @@ See [Word and Excel documents](../redaction/redacting_documents.md#word-and-exce
 | `inlineImages` | string | `remove` | `remove` or `keep` (uninspected). |
 
 See [Email messages](../redaction/redacting_documents.md#email-messages).
+
+**`config.csv`**
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `delimiter` | string | `,` | The field delimiter: one character, not a line break. |
+| `quote` | string | `"` | The quote character: one character, not a line break, different from the delimiter. |
+| `encoding` | string | `UTF-8` | The character encoding the document is read and written in, by its IANA name, such as `ISO-8859-1`. |
+
+See [CSV documents](../redaction/redacting_documents.md#csv-documents).
 
 **`config.review`**
 
@@ -412,6 +425,20 @@ Fixed bounding-box redaction for images and PDFs.
 | `ignoredPatterns` | array | | Regex patterns whose matches are ignored. |
 | `windowSize` | integer | | Context window size. |
 | `priority` | integer | | Priority relative to other filters. |
+
+## `tabular`
+
+Column rules for Excel workbooks and CSV documents. `sheets` is a list of sheet entries: at most one per worksheet name, and at most one without a `worksheet`.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `worksheet` | string | none | The worksheet the entry applies to, compared case-insensitively. An entry without it applies to every worksheet with no entry of its own, and to a CSV document. |
+| `headerRows` | integer | `1` | The number of leading header rows. Header rows are never redacted. |
+| `unlistedColumns` | string | `identifiers` | Columns without a rule: `identifiers` scans them with every filter in `identifiers`, `ignore` leaves them unchanged, and `redact` replaces every value with `unlistedStrategies`. |
+| `unlistedStrategies` | array | one `REDACT` | The strategies that replace unlisted columns. Allowed only when `unlistedColumns` is `redact`. |
+| `columns` | array | none | The column rules. |
+
+Each column rule picks its column by `header` (the text of its cell in the last header row, trimmed) or `index` (counting from 1), and has an `action`: `redact` replaces every data value with `strategies`, with no detection; `ignore` leaves the values unchanged; `filter` scans each value with only the filters named in `filters`, by their key in `identifiers`. `strategies` cannot have a `condition`. Detection in `filter` and unlisted columns is probabilistic, as it is elsewhere, and whether a `redact` column holds what its header says depends on the document, so validate the output against your own data. Column rules apply to Excel workbooks and to CSV documents sent as `text/csv`, not to text. See [Column rules](../redaction/redacting_documents.md#column-rules).
 
 ## Complete example
 

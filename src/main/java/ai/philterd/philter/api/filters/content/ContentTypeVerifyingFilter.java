@@ -170,6 +170,15 @@ public class ContentTypeVerifyingFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (isDeclaredCsv(declared)) {
+            // CSV is text, so it has no signature either.
+            if (detected != DocumentType.UNKNOWN) {
+                throw new UnsupportedMediaTypeException("The request declares text/csv but the body is "
+                        + detected.getDescription() + ".");
+            }
+            return;
+        }
+
         if (isDeclaredText(declared) && detected != DocumentType.UNKNOWN) {
             // Text has no signature, so anything recognized as a binary format is not text.
             throw new UnsupportedMediaTypeException("The request declares text/plain but the body is "
@@ -189,6 +198,10 @@ public class ContentTypeVerifyingFilter extends OncePerRequestFilter {
 
     private static boolean isDeclaredPdf(final String contentType) {
         return contentType != null && contentType.toLowerCase().startsWith("application/pdf");
+    }
+
+    private static boolean isDeclaredCsv(final String contentType) {
+        return contentType != null && contentType.toLowerCase().startsWith("text/csv");
     }
 
     private static boolean isDeclaredText(final String contentType) {

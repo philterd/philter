@@ -17,6 +17,8 @@ Philter redacts the following content types, selected by the request's `Content-
 
 *   **RTF (`application/rtf`, also accepted as `text/rtf`)**: Identified information is replaced in the document according to the filter strategy, as for text, and the response is an RTF document, `application/rtf`. Redaction is asynchronous by default, as for PDF. See [RTF documents](#rtf-documents).
 
+*   **CSV (`text/csv`)**: Each field is redacted on its own according to the filter strategy, and the response is a CSV document, `text/csv`, with every row and column kept. Redaction is asynchronous by default, as for PDF. See [CSV documents](#csv-documents).
+
 *   **Email (`message/rfc822`, `.eml`)** and **Outlook (`application/vnd.ms-outlook`, `.msg`)**: Headers and text bodies are redacted according to the filter strategy, as for text, and the response is a MIME message, `message/rfc822`, whatever the input. Redaction is asynchronous by default, as for PDF. See [Email messages](#email-messages).
 
 Philter does not redact other Office formats (`.doc`, `.xls`, PowerPoint, templates, and macro-enabled files), OpenDocument files, or images.
@@ -29,6 +31,8 @@ Office documents keep copies of text outside the visible body, so Philter redact
 *   **Excel:** text and number cells, the shared strings redacted cells leave behind, print headers and footers, comments, text in shapes and text boxes, chart text and cached chart values, cached formula results, pivot caches, and embedded Word and Excel documents.
 
 A replacement is written in place of the redacted text and takes its formatting. Parts of the document that redaction does not change are returned unchanged.
+
+A policy's [column rules](#column-rules) can replace, keep, or narrow the scan of each column of an Excel worksheet.
 
 ### Word and Excel settings in the policy
 
@@ -129,6 +133,90 @@ Limitations:
 A body declared as RTF must start with `{\rtf`, and an RTF document must be sent as RTF: one sent as `text/plain`, PDF, or any other type is refused with `415 Unsupported Media Type`, since as text its escaped values would not be found. A document larger than [`RTF_MAX_BYTES`](../settings.md#redaction-engine), or with groups nested more than `RTF_MAX_NESTING_DEPTH` deep, is refused with `413 Payload Too Large`. A document that cannot be read, such as one whose groups are not closed or that has a malformed escape, is refused with `400 Bad Request`. All of these are checked when the document is submitted, queued or not.
 
 In the [redaction ledger](ledgers.md), the start position of a redaction in an RTF document is its offset within the paragraph, table cell, or other piece of text it was found in, not within the whole document.
+
+## Column Rules
+
+A policy's top-level `tabular` section sets rules per column, for Excel workbooks and for [CSV documents](#csv-documents) sent as `text/csv`. A rule can replace every value in a column, leave a column unchanged, or scan a column with only some of the policy's filters. Two policies can therefore redact the same workbook differently, and a queued document is redacted with the column rules of the policy version in force when it was accepted.
+
+```json
+{
+   "identifiers": { "emailAddress": {}, "ssn": {} },
+   "tabular": {
+      "sheets": [
+         {
+            "worksheet": "Patients",
+            "columns": [
+               { "header": "SSN", "action": "redact", "strategies": [ { "strategy": "MASK" } ] },
+               { "header": "Account ID", "action": "ignore" },
+               { "header": "Notes", "action": "filter", "filters": [ "emailAddress" ] }
+            ]
+         }
+      ]
+   }
+}
+```
+
+With this policy, a `Patients` worksheet like this:
+
+| Name | SSN | Account ID | Notes |
+|---|---|---|---|
+| Jane | 123-45-6789 | 4417 | Email jane.doe@example.com, SSN 123-45-6789 |
+| John | 123-45 | 4418 | none |
+
+is redacted to:
+
+| Name | SSN | Account ID | Notes |
+|---|---|---|---|
+| Jane | `***********` | 4417 | Email `{{{REDACTED-email-address}}}`, SSN 123-45-6789 |
+| John | `******` | 4418 | none |
+
+The partial value `123-45` is replaced because the whole column is. The SSN in `Notes` is kept because that column is scanned only with `emailAddress`. `Name` has no rule, so it is scanned with every filter in `identifiers`.
+
+Each entry in `sheets` applies to the worksheet named by `worksheet`, compared case-insensitively. An entry without `worksheet` applies to every worksheet that has no entry of its own, and to a CSV document. A worksheet with no entry that applies is redacted without column rules. The entry's `headerRows` (default `1`) are never redacted. Columns without a rule follow `unlistedColumns`: `identifiers` (the default) scans them with every filter in `identifiers`, `ignore` leaves them unchanged, and `redact` replaces every value with `unlistedStrategies` (one `REDACT` by default). See [`tabular`](../policies/policy_schema.md#tabular) for every field.
+
+A rule picks its column by `header`, the text of its cell in the last header row, trimmed, or by `index`, counting from 1. Its `action` is one of:
+
+| `action` | Effect |
+|---|---|
+| `redact` | Every data value is replaced with `strategies`, **with no detection**, whatever it holds. |
+| `ignore` | The data values are left **unscanned** and unchanged. |
+| `filter` | Each data value is scanned with only the filters in `filters`, named by their key in `identifiers`. |
+
+Detection in `filter` and unlisted columns is probabilistic, as it is elsewhere. A `redact` column does not depend on detection, but whether a column holds what its header says depends on the document. Validate the output against your own data.
+
+A `header` rule that matches no column does nothing, and the column follows `unlistedColumns`, which can leave sensitive values in the output: with `unlistedColumns: ignore`, a `redact` rule for `SSN` on a document whose header reads `Social Security` leaves that column unchanged. Philter does not report this in the response; it is written to Philter's log. A policy whose rules are invalid, such as an unknown action or a `redact` rule without `strategies`, is refused with `400 Bad Request` when it is created or updated.
+
+In an Excel workbook, column rules apply to cells. Other content, such as comments, print headers and footers, shapes, charts and their cached values, and pivot caches, is scanned with every filter in `identifiers`. Charts and pivot caches keep copies of the values in the columns they are built from, so a value in a `redact` column that no filter detects, such as a partial SSN, is replaced in its cell but can remain in a chart label or a pivot cache built from that column.
+
+## CSV Documents
+
+Philter redacts CSV documents sent as `text/csv` and returns them as `text/csv`. Request the result with `Accept: text/csv` or `Accept: */*`; any other `Accept` is refused with `406 Not Acceptable`.
+
+Each field is redacted on its own, so a match never joins values from neighboring fields, as it can when a CSV is redacted as plain text. Every row and column is kept, fields with nothing redacted are written back unchanged, including their quoting, and the line endings are kept. A redacted value is quoted when its field was quoted or when it holds the delimiter, the quote, or a line break.
+
+The policy's `config.csv` sets how the document is read and written. The `charset` parameter of the `Content-Type` header is not used.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `delimiter` | `,` | The field delimiter: one character, not a line break. |
+| `quote` | `"` | The quote character: one character, not a line break, different from the delimiter. |
+| `encoding` | `UTF-8` | The character encoding, by its IANA name, such as `ISO-8859-1`. The response is written in it. |
+
+The policy's [column rules](#column-rules) apply as to a single worksheet: the `tabular` entry without a `worksheet` applies, and an entry that names a worksheet does not. Without column rules, every field is scanned with every filter in `identifiers`, and the first row is scanned like any other.
+
+**Column rules apply only to CSV sent as `text/csv`.** A CSV document sent as `text/plain` is redacted as text, as before: the policy's `tabular` does not apply, and a match can cross a delimiter.
+
+**Output is not escaped for spreadsheets.** A field that starts with `=`, `+`, `-`, or `@` is kept as it is, so a spreadsheet that opens the output may treat it as a formula. A replacement can also start a field with one of these characters, such as a `STATIC_REPLACE` value or an empty replacement. Philter has no option to escape them.
+
+Limitations:
+
+*   The delimiter, quote, and encoding are not detected from the document; they come from the policy.
+*   Malformed quoting is read leniently: text after a closing quote is part of the value, and a quote that is never closed runs to the end of the document.
+*   A replacement character the encoding cannot represent, such as a non-Latin character from `RANDOM_REPLACE` in an `ISO-8859-1` document, is written as `?`.
+
+A body declared as `text/csv` that is recognized as another format, such as a PDF, an Office document, or an RTF document, is refused with `415 Unsupported Media Type`. A document with more rows, fields in a row, or characters in a field than [`CSV_MAX_ROWS`, `CSV_MAX_FIELDS_PER_ROW`, or `CSV_MAX_FIELD_CHARACTERS`](../settings.md#redaction-engine) allow is refused with `413 Payload Too Large`, and one that is not valid in the policy's `encoding` with `400 Bad Request`. These are checked as the document is redacted, so a queued document is accepted and then fails, and its status and webhook carry the same message.
+
+In the [redaction ledger](ledgers.md), the start position of a redaction in a CSV document is its offset within its field's value, without quoting.
 
 ## Email Messages
 

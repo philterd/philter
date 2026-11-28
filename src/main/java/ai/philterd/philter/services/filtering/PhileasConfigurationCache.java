@@ -59,6 +59,10 @@ final class PhileasConfigurationCache {
         putIfSet(properties, "pdf.max.pages", System.getenv("PDF_MAX_PAGES"));
         putIfSet(properties, "pdf.max.pixels.per.page", System.getenv("PDF_MAX_PIXELS_PER_PAGE"));
         putIfSet(properties, "pdf.max.stream.bytes", System.getenv("PDF_MAX_STREAM_BYTES"));
+        // Bound the CSV documents Phileas parses, which are held in memory whole. Checked at startup by CsvLimitsConfig.
+        putIfSet(properties, "csv.max.rows", System.getenv("CSV_MAX_ROWS"));
+        putIfSet(properties, "csv.max.fields.per.row", System.getenv("CSV_MAX_FIELDS_PER_ROW"));
+        putIfSet(properties, "csv.max.field.characters", System.getenv("CSV_MAX_FIELD_CHARACTERS"));
 
         return new PhileasConfiguration(properties);
 

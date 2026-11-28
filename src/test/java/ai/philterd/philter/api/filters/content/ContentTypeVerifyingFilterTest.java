@@ -353,4 +353,24 @@ class ContentTypeVerifyingFilterTest {
                 filter("/api/filter", "application/rtf", RtfDocuments.bytes("{\\rtf1 {\\b unclosed"), null));
     }
 
+    @Test
+    void csvDeclaredAsCsvPassesIntact() throws Exception {
+        final byte[] csv = "Name,SSN\nJane,123-45-6789\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        final byte[][] seen = new byte[1][];
+        for (final String contentType : new String[]{"text/csv", "text/csv; charset=UTF-8"}) {
+            assertNull(filter("/api/filter", contentType, csv, seen), contentType);
+            assertArrayEquals(csv, seen[0], contentType);
+        }
+        assertNull(filter("/api/filter", "text/csv", new byte[0], null), "an empty body has nothing to contradict");
+    }
+
+    @Test
+    void anotherFormatDeclaredAsCsvIsRefused() throws Exception {
+        for (final byte[] body : new byte[][]{PDF, OfficeDocuments.docx("text"), RtfDocuments.rtf("text")}) {
+            final Exception refused = filter("/api/filter", "text/csv", body, null);
+            assertInstanceOf(UnsupportedMediaTypeException.class, refused);
+            assertTrue(refused.getMessage().startsWith("The request declares text/csv"), refused.getMessage());
+        }
+    }
+
 }

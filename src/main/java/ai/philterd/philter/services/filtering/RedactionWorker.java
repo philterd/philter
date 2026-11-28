@@ -15,6 +15,7 @@
  */
 package ai.philterd.philter.services.filtering;
 
+import ai.philterd.phileas.services.csv.CsvLimitExceededException;
 import ai.philterd.phileas.services.pdf.PdfLimitExceededException;
 import ai.philterd.phileas.model.filtering.AbstractFilterResult;
 import ai.philterd.phileas.model.filtering.BinaryDocumentFilterResult;
@@ -234,6 +235,7 @@ public class RedactionWorker {
     static boolean callerCaused(final Exception ex) {
         return ex instanceof PolicyResolutionException || ex instanceof PolicyNotFoundException
                 || ex instanceof PdfLimitExceededException
+                || ex instanceof CsvLimitExceededException
                 || ex instanceof ai.philterd.philter.api.exceptions.PayloadTooLargeException
                 || ex instanceof ai.philterd.philter.api.exceptions.UnsupportedMediaTypeException
                 || ex instanceof ai.philterd.philter.api.exceptions.BadRequestException;

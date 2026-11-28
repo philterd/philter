@@ -18,12 +18,17 @@ package ai.philterd.philter.api;
 import ai.philterd.philter.data.entities.PolicyEntity;
 import ai.philterd.philter.data.services.ApiKeyDataService;
 import ai.philterd.philter.data.services.ContextDataService;
+import ai.philterd.philter.data.services.Listings;
+import ai.philterd.philter.data.services.PendingDocumentDataService;
 import ai.philterd.philter.data.services.PolicyDataService;
 import ai.philterd.philter.data.services.PolicyVersionDataService;
 import ai.philterd.philter.data.services.UserService;
 import ai.philterd.philter.model.ApiKeyScope;
 import ai.philterd.philter.model.ServiceResponse;
+import ai.philterd.philter.testutil.EmailMessages;
 import ai.philterd.philter.testutil.InMemoryTestConfiguration;
+import ai.philterd.philter.testutil.OfficeDocuments;
+import ai.philterd.philter.testutil.RtfDocuments;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.AfterEach;
@@ -99,12 +104,32 @@ class PolicyLoadRefusalApiIT {
                     + "\"identifiers\":{\"ssn\":{\"ssnFilterStrategies\":[{\"strategy\":\"FPE_ENCRYPT_REPLACE\"}]}}}",
                     "The fpe key names the environment variable HOME, which a policy may not use here."}));
 
+    /** A strategy whose condition value must never be repeated in a response. */
+    private static final String CONDITIONED_SSN = "\"ssn\":{\"ssnFilterStrategies\":[{\"condition\":\"token == \\\"SECRET9\\\"\","
+            + "\"strategy\":\"REDACT\"}]}";
+
+    /**
+     * A policy Phileas cannot read, with a value refused in each config block it reads strictly, and Phileas's
+     * reason. An earlier Philter, on a Phileas without these blocks, saved such a policy unchecked.
+     */
+    private static final Map<String, String[]> UNREADABLE = Map.of(
+            "word", new String[]{"{\"identifiers\":{" + CONDITIONED_SSN + "},\"config\":{\"word\":{\"comments\":\"keep\"}}}",
+                    "The word comments \"keep\" is not valid."},
+            "excel", new String[]{"{\"identifiers\":{" + CONDITIONED_SSN + "},\"config\":{\"excel\":{\"colour\":\"red\"}}}",
+                    "The excel has an unknown key 'colour'."},
+            "email", new String[]{"{\"identifiers\":{" + CONDITIONED_SSN + "},\"config\":{\"email\":{\"attachments\":\"bogus\"}}}",
+                    "The email attachments 'bogus' is not valid."},
+            "review", new String[]{"{\"identifiers\":{" + CONDITIONED_SSN + "},"
+                    + "\"config\":{\"review\":{\"leftoverCheck\":{\"mode\":\"bogus\",\"using\":\"broad\"}}}}",
+                    "The review leftoverCheck mode 'bogus' is not valid."});
+
     @Autowired private Environment environment;
     @Autowired private UserService userService;
     @Autowired private ApiKeyDataService apiKeyDataService;
     @Autowired private PolicyDataService policyDataService;
     @Autowired private PolicyVersionDataService policyVersionDataService;
     @Autowired private ContextDataService contextDataService;
+    @Autowired private PendingDocumentDataService pendingDocumentDataService;
 
     private final Gson gson = new Gson();
 
@@ -150,6 +175,16 @@ class PolicyLoadRefusalApiIT {
                     .header("Content-Type", "application/pdf").POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())).build(),
                     HttpResponse.BodyHandlers.ofString());
         }
+    }
+
+    private HttpResponse<String> sendBytes(final String path, final String contentType, final byte[] body) throws Exception {
+        return httpClient.send(HttpRequest.newBuilder(URI.create(baseUrl + path)).header("Authorization", "Bearer " + key)
+                .header("Content-Type", contentType).POST(HttpRequest.BodyPublishers.ofByteArray(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private long queuedDocuments() {
+        return pendingDocumentDataService.list(userId, null, null, new Listings.Sort("_id", true), 0, 10).total();
     }
 
     private String message(final HttpResponse<String> response) {
@@ -262,6 +297,75 @@ class PolicyLoadRefusalApiIT {
         final String path = System.getenv("PATH");
         if (path != null && !path.isBlank()) {
             assertFalse(response.body().contains(path), "the variable's value is never returned: " + response.body());
+        }
+    }
+
+    @Test
+    @DisplayName("A stored policy Phileas cannot read is refused with 400 and its reason in every format, sync and queued, and nothing is queued")
+    void aStoredUnreadablePolicyIsRefusedWhenFiltering() throws Exception {
+        final Map<String, byte[]> documents = Map.of(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", OfficeDocuments.docx("SSN 123-45-6789"),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", OfficeDocuments.xlsx("SSN 123-45-6789"),
+                "application/rtf", RtfDocuments.rtf("SSN 123-45-6789"),
+                "message/rfc822", EmailMessages.eml("Hello", "SSN 123-45-6789"));
+        for (final Map.Entry<String, String[]> unreadable : UNREADABLE.entrySet()) {
+            final String name = "unreadable-" + unreadable.getKey();
+            final String reason = unreadable.getValue()[1];
+            storeUnchecked(name, unreadable.getValue()[0], 1);
+            for (final String async : new String[]{"false", "true"}) {
+                final String query = "/api/filter?p=" + name + "&async=" + async;
+                assertRefused(send("POST", query, "text/plain", "SSN 123-45-6789"), reason);
+                assertRefused(sendPdf(query), reason);
+                for (final Map.Entry<String, byte[]> document : documents.entrySet()) {
+                    assertRefused(sendBytes(query, document.getKey(), document.getValue()), reason);
+                }
+            }
+            assertRefused(send("POST", "/api/explain?p=" + name, "text/plain", "SSN 123-45-6789"), reason);
+            // Copying validates the policy, which gives a generic message until #233.
+            assertEquals(400, send("POST", "/api/policies/" + name + "/copy?name=copy-" + name, null, null).statusCode());
+        }
+        assertEquals(0, queuedDocuments(), "no document is queued under a policy that cannot be read");
+    }
+
+    @Test
+    @DisplayName("A stored policy Phileas cannot read is refused with 400 and its reason when named as a PDF page policy")
+    void aStoredUnreadablePagePolicyIsRefused() throws Exception {
+        assertEquals(201, send("POST", "/api/policies?name=pages-main", "application/json", VALID).statusCode());
+        for (final Map.Entry<String, String[]> unreadable : UNREADABLE.entrySet()) {
+            final String name = "unreadable-page-" + unreadable.getKey();
+            storeUnchecked(name, unreadable.getValue()[0], 1);
+            for (final String async : new String[]{"false", "true"}) {
+                final HttpResponse<String> response = sendPdf("/api/filter?p=pages-main&async=" + async + "&page_policy="
+                        + java.net.URLEncoder.encode("1:" + name, java.nio.charset.StandardCharsets.UTF_8));
+                assertRefused(response, unreadable.getValue()[1]);
+                assertTrue(message(response).startsWith("The policy '" + name + "': "), response.body());
+            }
+        }
+        assertEquals(0, queuedDocuments(), "no document is queued under a page policy that cannot be read");
+    }
+
+    @Test
+    @DisplayName("Re-identifying with a stored policy Phileas cannot read is refused with 400 and its reason")
+    void reidentifyingWithAStoredUnreadablePolicyIsRefused() throws Exception {
+        for (final Map.Entry<String, String[]> unreadable : UNREADABLE.entrySet()) {
+            final String name = "unreadable-reidentify-" + unreadable.getKey();
+            final String reason = unreadable.getValue()[1];
+            storeUnchecked(name, unreadable.getValue()[0], 1);
+            for (final String strategy : new String[]{"CRYPTO_REPLACE", "FPE_ENCRYPT_REPLACE"}) {
+                final JsonObject request = new JsonObject();
+                final com.google.gson.JsonArray values = new com.google.gson.JsonArray();
+                values.add("0123456789");
+                request.add("values", values);
+                request.addProperty("strategy", strategy);
+                request.addProperty("policyName", name);
+                request.addProperty("reason", "test");
+                assertRefused(send("POST", "/api/reidentify", "application/json", request.toString()), reason);
+            }
+            final JsonObject text = new JsonObject();
+            text.addProperty("text", "Hello {{AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}}");
+            text.addProperty("policyName", name);
+            text.addProperty("reason", "test");
+            assertRefused(send("POST", "/api/reidentify/text", "application/json", text.toString()), reason);
         }
     }
 

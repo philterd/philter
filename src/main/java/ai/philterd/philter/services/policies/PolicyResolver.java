@@ -23,6 +23,8 @@ import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.filters.CustomDictionary;
 import ai.philterd.philter.services.models.PhEyeModels;
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonSyntaxException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -72,7 +74,7 @@ public class PolicyResolver {
      */
     public Policy resolve(final String policyJson, final String userId, final String fpeKey, final String fpeTweak) {
 
-        final Policy policy = gson.fromJson(policyJson, Policy.class);
+        final Policy policy = read(gson, policyJson);
 
         PhEyeModels.shared().resolveNames(policy);
 
@@ -135,6 +137,26 @@ public class PolicyResolver {
         EffectiveConfigurationLimits.requireSize(gson.toJson(policy));
         return policy;
 
+    }
+
+    /**
+     * Reads a stored policy into Phileas's model. A policy saved by an earlier release can hold a value Phileas now
+     * refuses, such as an unknown {@code config.word} key, so a failure is a {@link PolicyResolutionException}.
+     * @param gson The Gson instance.
+     * @param policyJson The stored native Phileas policy JSON.
+     * @return The policy.
+     * @throws PolicyResolutionException With Phileas's reason, or a generic one for JSON Gson cannot read.
+     */
+    public static Policy read(final Gson gson, final String policyJson) {
+        try {
+            return gson.fromJson(policyJson, Policy.class);
+        } catch (final JsonSyntaxException ex) {
+            // Gson's message can quote the policy's values.
+            throw new PolicyResolutionException("The policy cannot be read: it is not valid JSON, or a value has the wrong type.");
+        } catch (final JsonParseException ex) {
+            // Phileas's reason names the setting and its value, never a strategy condition.
+            throw new PolicyResolutionException(ex.getMessage() == null ? "The policy cannot be read." : ex.getMessage());
+        }
     }
 
     /** Adds the names of any {@code list:<name>} references in the given terms to {@code out}. */

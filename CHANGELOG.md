@@ -132,6 +132,12 @@ Uses Phileas 4.6.0.
 
 ### Fixed
 
+- **Stored policies Phileas cannot read:** a stored policy with a `config.word`, `config.excel`,
+  `config.email`, or `config.review` value Phileas refuses, such as one an earlier release saved without
+  checking it, is refused with `400` and Phileas's reason by `/api/filter` (every format, synchronous or
+  queued, and as a `page_policy`), `/api/explain`, `/api/reidentify`, and `/api/reidentify/text`
+  ([#234](https://github.com/philterd/philter/issues/234)). They returned `500`. A queued document is
+  refused when it is submitted, and nothing is queued.
 - **Encoded email sent as text:** a `text/plain` body that is an email message with
   `Content-Transfer-Encoding: base64` or `quoted-printable`, or `multipart/*` content, is refused with
   `415` on `/api/filter` and `/api/explain` instead of being redacted as text, which returned its encoded

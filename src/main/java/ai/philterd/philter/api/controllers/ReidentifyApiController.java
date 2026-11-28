@@ -40,6 +40,7 @@ import ai.philterd.philter.data.services.UserService;
 import ai.philterd.philter.model.AuditLogEvent;
 import ai.philterd.philter.services.cache.ApiKeyCache;
 import ai.philterd.philter.services.encryption.EncryptionService;
+import ai.philterd.philter.services.policies.PolicyResolver;
 import com.google.gson.Gson;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -304,7 +305,7 @@ public class ReidentifyApiController extends AbstractApiController {
             throw new PolicyNotFoundException("Policy '" + policyName + "' not found.");
         }
 
-        final Policy policy = gson.fromJson(policyEntity.getPolicy(), Policy.class);
+        final Policy policy = PolicyResolver.read(gson, policyEntity.getPolicy());
         if (policy.getCrypto() == null || policy.getCrypto().getKey() == null) {
             throw new MissingCryptoKeyException("Policy '" + policyName + "' has no crypto key configured.");
         }
@@ -351,7 +352,7 @@ public class ReidentifyApiController extends AbstractApiController {
             if (policyEntity == null) {
                 throw new PolicyNotFoundException("Policy '" + request.getPolicyName() + "' not found.");
             }
-            final Policy policy = gson.fromJson(policyEntity.getPolicy(), Policy.class);
+            final Policy policy = PolicyResolver.read(gson, policyEntity.getPolicy());
             fpe = policy.getFpe();
             if (fpe != null) {
                 // Refuses an environment variable outside POLICY_ALLOWED_ENV_KEYS before anything is decrypted.

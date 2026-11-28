@@ -204,4 +204,22 @@ class PolicyResolverTest {
                 () -> new PolicyResolver(gson, lists).resolve(json, owner, null, null));
     }
 
+    @Test
+    void refusesAPolicyPhileasCannotReadWithPhileasReason() {
+        final PolicyResolutionException ex = assertThrows(PolicyResolutionException.class, () -> new PolicyResolver(gson, null)
+                .resolve("{\"identifiers\":{\"ssn\":{}},\"config\":{\"word\":{\"comments\":\"keep\"}}}",
+                        MongoIds.newId(), null, null));
+        assertTrue(ex.getMessage().startsWith("The word comments \"keep\" is not valid."), ex.getMessage());
+    }
+
+    @Test
+    void refusesAPolicyGsonCannotReadWithoutRepeatingItsValues() {
+        for (final String json : new String[]{"{\"identifiers\":{\"ssn\":{\"windowSize\":\"SECRET9\"}}}",
+                "{\"identifiers\":{\"ssn\":{\"SECRET9\""}) {
+            final PolicyResolutionException ex = assertThrows(PolicyResolutionException.class,
+                    () -> PolicyResolver.read(gson, json), json);
+            assertEquals("The policy cannot be read: it is not valid JSON, or a value has the wrong type.", ex.getMessage());
+        }
+    }
+
 }

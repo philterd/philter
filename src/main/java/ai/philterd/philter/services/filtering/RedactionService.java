@@ -741,7 +741,7 @@ public class RedactionService {
             final RedactionCache.CachedPolicy stored = storedPolicy(request.policyName(), userEntity.getId());
             snapshots.add(new PagePolicySnapshot(request.pages(), request.policyName(), stored.getRevision(),
                     PolicyVersionDataService.contentHash(stored.getPolicyJson()),
-                    gson.toJson(resolveEffectivePolicy(stored.getPolicyJson(), userEntity))));
+                    gson.toJson(resolvePagePolicy(request.policyName(), stored.getPolicyJson(), userEntity))));
         }
         return pinnedPagePolicies(snapshots);
     }
@@ -793,6 +793,16 @@ public class RedactionService {
         // Philter Diffuse. No-op unless enabled by the admin; best-effort so it cannot affect redaction.
         piiCountAggregatePublisher.record(userId, filterResult.getContext(), filterTypeCounts.keySet());
 
+    }
+
+    /** As {@link #resolveEffectivePolicy}, naming the page policy in a refusal, as a load refusal does. */
+    private Policy resolvePagePolicy(final String name, final String policyJson, final UserEntity userEntity) {
+        try {
+            return resolveEffectivePolicy(policyJson, userEntity);
+        } catch (final ai.philterd.philter.services.policies.PolicyResolutionException ex) {
+            throw new ai.philterd.philter.services.policies.PolicyResolutionException(
+                    "The policy '" + name + "': " + ex.getMessage());
+        }
     }
 
     private Policy resolveEffectivePolicy(final String policyJson, final UserEntity userEntity) {
@@ -899,7 +909,7 @@ public class RedactionService {
         freezeEnvironmentKeys(json);
         final List<PagePolicySnapshot> pages = new java.util.ArrayList<>();
         for (final PagePolicyCapture page : pagePolicies) {
-            final Policy pagePolicy = resolveEffectivePolicy(page.policy().getPolicy(), user);
+            final Policy pagePolicy = resolvePagePolicy(page.policy().getName(), page.policy().getPolicy(), user);
             final String pageRefusal = PolicyLoadCheck.shared().refusal(pagePolicy);
             if (pageRefusal != null) {
                 throw new ai.philterd.philter.services.policies.PolicyResolutionException(

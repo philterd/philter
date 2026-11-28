@@ -206,13 +206,13 @@ class ExcelColumnRulesApiIT {
     }
 
     @Test
-    @DisplayName("A policy with column rules is accepted, and one with an invalid rule is refused with 400")
+    @DisplayName("A policy with column rules is accepted, and one with an invalid rule is refused with 400 and Phileas's reason")
     void columnRulesAreValidatedWhenSaved() throws Exception {
         assertEquals(201, savePolicy("valid-rules", RULES).statusCode());
         final HttpResponse<byte[]> invalid = savePolicy("invalid-rules", "{" + IDENTIFIERS
                 + ",\"tabular\":{\"sheets\":[{\"columns\":[{\"header\":\"SSN\",\"action\":\"bogus\"}]}]}}");
-        // Like any policy Phileas cannot read; #233 returns Phileas's reason.
         assertEquals(400, invalid.statusCode(), text(invalid));
+        assertTrue(text(invalid).contains("tabular column action must be one of redact, ignore, and filter"), text(invalid));
     }
 
 }

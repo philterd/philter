@@ -28,6 +28,7 @@ import ai.philterd.philter.services.filtering.PolicyLoadCheck;
 import ai.philterd.philter.services.models.PhEyeModels;
 import ai.philterd.philter.services.policies.ManagedPolicyLoader;
 import ai.philterd.philter.services.policies.PolicyResolutionException;
+import ai.philterd.philter.services.policies.PolicyResolver;
 import ai.philterd.philter.services.policies.PolicyValidation;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -382,8 +383,15 @@ public abstract class StoredPolicyDataService implements PolicyDataService {
                 return PolicyValidation.invalid("The policy must contain an 'identifiers' object describing the information to redact.");
             }
 
-            // Confirm the policy is structurally compatible with the native Phileas policy model.
-            final Policy policy = gson.fromJson(policyJson, Policy.class);
+            // Confirm the policy is structurally compatible with the native Phileas policy model. Phileas reads some
+            // blocks strictly, such as config.word, and its reason names the setting.
+            final Policy policy;
+            try {
+                policy = PolicyResolver.read(gson, policyJson);
+            } catch (final PolicyResolutionException ex) {
+                LOGGER.warn("Policy validation failed: Phileas cannot read the policy.");
+                return PolicyValidation.invalid(ex.getMessage());
+            }
 
             // A ph-eye modelPath may name a model in PHEYE_MODELS_DIRECTORY, as redaction resolves it.
             try {

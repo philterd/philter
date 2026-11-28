@@ -148,6 +148,13 @@ Uses Phileas 4.6.0.
 
 ### Fixed
 
+- **Reasons for policies Phileas cannot read:** creating, updating (with or without `details=true`),
+  copying, or rolling back to a policy with a value Phileas refuses as it reads the policy, such as an
+  unknown key or value in `config.word`, `config.excel`, `config.email`, `config.csv`, `config.review`, or
+  `tabular`, returns `400` with Phileas's reason, which names the setting
+  ([#233](https://github.com/philterd/philter/issues/233)). It returned `Policy contains syntax errors.`
+  A value of the wrong type gets `The policy cannot be read: it is not valid JSON, or a value has the
+  wrong type.`, and JSON that does not parse still gets `Policy contains syntax errors.`
 - **Stored policies Phileas cannot read:** a stored policy with a `config.word`, `config.excel`,
   `config.email`, or `config.review` value Phileas refuses, such as one an earlier release saved without
   checking it, is refused with `400` and Phileas's reason by `/api/filter` (every format, synchronous or

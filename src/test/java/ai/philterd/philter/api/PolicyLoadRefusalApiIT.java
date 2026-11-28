@@ -119,6 +119,8 @@ class PolicyLoadRefusalApiIT {
                     "The excel has an unknown key 'colour'."},
             "email", new String[]{"{\"identifiers\":{" + CONDITIONED_SSN + "},\"config\":{\"email\":{\"attachments\":\"bogus\"}}}",
                     "The email attachments 'bogus' is not valid."},
+            "csv", new String[]{"{\"identifiers\":{" + CONDITIONED_SSN + "},\"config\":{\"csv\":{\"colour\":\"red\"}}}",
+                    "The csv has an unknown key 'colour'."},
             "review", new String[]{"{\"identifiers\":{" + CONDITIONED_SSN + "},"
                     + "\"config\":{\"review\":{\"leftoverCheck\":{\"mode\":\"bogus\",\"using\":\"broad\"}}}}",
                     "The review leftoverCheck mode 'bogus' is not valid."});
@@ -321,8 +323,7 @@ class PolicyLoadRefusalApiIT {
                 }
             }
             assertRefused(send("POST", "/api/explain?p=" + name, "text/plain", "SSN 123-45-6789"), reason);
-            // Copying validates the policy, which gives a generic message until #233.
-            assertEquals(400, send("POST", "/api/policies/" + name + "/copy?name=copy-" + name, null, null).statusCode());
+            assertRefused(send("POST", "/api/policies/" + name + "/copy?name=copy-" + name, null, null), reason);
         }
         assertEquals(0, queuedDocuments(), "no document is queued under a policy that cannot be read");
     }
@@ -367,6 +368,57 @@ class PolicyLoadRefusalApiIT {
             text.addProperty("reason", "test");
             assertRefused(send("POST", "/api/reidentify/text", "application/json", text.toString()), reason);
         }
+    }
+
+    @Test
+    @DisplayName("Creating or replacing a policy Phileas cannot read returns 400 with Phileas's reason, with and without details")
+    void savingAnUnreadablePolicyGivesPhileasReason() throws Exception {
+        assertEquals(201, send("POST", "/api/policies?name=replaced", "application/json", VALID).statusCode());
+        for (final Map.Entry<String, String[]> unreadable : UNREADABLE.entrySet()) {
+            final String policy = unreadable.getValue()[0];
+            final String reason = unreadable.getValue()[1];
+            final String details = "{\"policy\":" + policy + ",\"description\":\"d\"}";
+            assertRefused(send("POST", "/api/policies?name=new-" + unreadable.getKey(), "application/json", policy), reason);
+            assertRefused(send("POST", "/api/policies?name=new-" + unreadable.getKey() + "&details=true", "application/json",
+                    details), reason);
+            assertEquals(404, send("GET", "/api/policies/new-" + unreadable.getKey(), null, null).statusCode());
+            assertRefused(send("PUT", "/api/policies/replaced", "application/json", policy), reason);
+            assertRefused(send("PUT", "/api/policies/replaced?details=true", "application/json", details), reason);
+        }
+        assertEquals(gson.fromJson(VALID, JsonObject.class),
+                gson.fromJson(send("GET", "/api/policies/replaced", null, null).body(), JsonObject.class));
+    }
+
+    @Test
+    @DisplayName("Malformed JSON and a value of the wrong type are refused with 400 and a message that does not echo the body")
+    void malformedPoliciesGetAGenericMessage() throws Exception {
+        final Map<String, String> generic = Map.of(
+                "{\"identifiers\":{\"ssn\":{\"ssnFilterStrategies\":[{\"condition\":\"token == SECRET9\"", "Policy contains syntax errors.",
+                "{\"identifiers\":{\"ssn\":{\"windowSize\":\"SECRET9\"}}}",
+                "The policy cannot be read: it is not valid JSON, or a value has the wrong type.");
+        for (final Map.Entry<String, String> policy : generic.entrySet()) {
+            final HttpResponse<String> response = send("POST", "/api/policies?name=malformed", "application/json", policy.getKey());
+            assertRefused(response, policy.getValue());
+            assertEquals(policy.getValue(), message(response));
+        }
+    }
+
+    @Test
+    @DisplayName("Rolling back to a revision Phileas cannot read returns 400 with Phileas's reason and keeps the current policy")
+    void rollingBackToAnUnreadableRevisionIsRefused() throws Exception {
+        assertEquals(201, send("POST", "/api/policies?name=rolled-unreadable", "application/json", VALID).statusCode());
+        final String[] unreadable = UNREADABLE.get("word");
+        final PolicyEntity old = policyDataService.findOne("rolled-unreadable", userId);
+        old.setPolicy(unreadable[0]);
+        old.setRevision(old.getRevision() + 50);
+        policyVersionDataService.snapshot(old);
+
+        final HttpResponse<String> response = send("POST", "/api/policies/rolled-unreadable/rollback?revision="
+                + old.getRevision(), null, null);
+        assertRefused(response, unreadable[1]);
+        assertTrue(message(response).startsWith("Revision " + old.getRevision() + " cannot be restored: "), response.body());
+        assertEquals(gson.fromJson(VALID, JsonObject.class),
+                gson.fromJson(send("GET", "/api/policies/rolled-unreadable", null, null).body(), JsonObject.class));
     }
 
 }

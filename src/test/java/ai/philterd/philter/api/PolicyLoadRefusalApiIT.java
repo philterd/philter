@@ -67,6 +67,8 @@ class PolicyLoadRefusalApiIT {
     private static final Map<String, String[]> REFUSED = Map.ofEntries(
             Map.entry("sensitivity", new String[]{"{\"identifiers\":{\"city\":{\"fuzzy\":true,\"sensitivity\":\"meduim\"}}}",
                     "The sensitivity 'meduim' of the city filter is not valid."}),
+            Map.entry("state-abbreviation", new String[]{"{\"identifiers\":{\"stateAbbreviation\":{}}}",
+                    "The stateAbbreviation filter has been removed"}),
             Map.entry("malformed", new String[]{"{\"identifiers\":{\"ssn\":{\"ssnFilterStrategies\":[{\"condition\":\"token == SECRET9\",\"strategy\":\"REDACT\"}]}}}",
                     "Strategy 1 of the ssn filter has a condition that is not valid"}),
             Map.entry("unsupported", new String[]{"{\"identifiers\":{\"ssn\":{\"ssnFilterStrategies\":[{\"condition\":"

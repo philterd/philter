@@ -1,6 +1,6 @@
-# Policy Schema 1.3.0 Reference
+# Policy Schema 1.4.0 Reference
 
-This page documents the **Phileas redaction policy schema, version 1.3.0**: the complete JSON structure that defines a redaction policy. The schema is published at `https://www.philterd.ai/schemas/redaction-policy/1.3.0/schema.json`. Where the schema and the redaction engine differ, this page describes the engine's behavior.
+This page documents the **Phileas redaction policy schema, version 1.4.0**: the complete JSON structure that defines a redaction policy. The schema is published at `https://www.philterd.ai/schemas/redaction-policy/1.4.0/schema.json`. Where the schema and the redaction engine differ, this page describes the engine's behavior.
 
 > You do not need to know this schema to use Philter. Most users build policies with the hosted policy editor at [policies.philterd.ai](https://policies.philterd.ai). This reference is for authoring or reviewing policies by hand and for understanding every available option.
 
@@ -189,13 +189,14 @@ The `identifiers` object selects which types of sensitive information to detect 
 | `sections` | Array of section filters (start/end regex pairs). |
 | `ssn` | U.S. Social Security Numbers. See [SSNs](filters/common_filters/ssns-and-tins.md). |
 | `state` | U.S. state names (dictionary). |
-| `stateAbbreviation` | U.S. state abbreviations (for example, "CA", "NY"). |
 | `streetAddress` | Street addresses. See [Street Addresses](filters/common_filters/street-address.md). |
 | `surname` | Surnames (dictionary). |
 | `trackingNumber` | Shipping tracking numbers (UPS, FedEx, USPS). |
 | `url` | URLs. |
 | `vin` | Vehicle Identification Numbers. |
 | `zipCode` | U.S. ZIP codes (5-digit and ZIP+4). |
+
+The `stateAbbreviation` filter was removed in schema 1.4.0. Philter refuses a policy that still sets `identifiers.stateAbbreviation`, when it is saved and when it is used to redact. Use `state` for full state names, or a custom identifier for two-letter codes.
 
 ### Common filter properties
 
@@ -326,7 +327,7 @@ A filter strategy determines the transformation applied to each match. A filter'
 | `ABBREVIATE` | Replace with the uppercase initials of the matched value's words. |
 | `MAP_REPLACE` | Replace using a lookup table, an optional generator, and a fallback strategy. See [MAP_REPLACE](filter_strategies.md#the-map_replace-filter-strategy). |
 
-Not every filter supports every strategy. The `date` and `zipCode` filters do not support `FPE_ENCRYPT_REPLACE`, `LAST_4`, `ABBREVIATE`, or `MAP_REPLACE`; PhEye filters do not support `LAST_4` or `MAP_REPLACE`. The `zipCode` filter adds `ZERO_LEADING` and [`SAFE_HARBOR`](filter_strategies.md#the-safe_harbor-filter-strategy). Neither is in the published 1.3.0 schema's `strategy` enum ([philterd/phisql#40](https://github.com/philterd/phisql/issues/40)), so a tool that validates a policy against the schema, such as the policy editor, reports a policy using them as invalid. Philter does not validate against the schema and accepts them.
+Not every filter supports every strategy. The `date` and `zipCode` filters do not support `FPE_ENCRYPT_REPLACE`, `LAST_4`, `ABBREVIATE`, or `MAP_REPLACE`; PhEye filters do not support `LAST_4` or `MAP_REPLACE`. The `zipCode` filter adds `ZERO_LEADING` and [`SAFE_HARBOR`](filter_strategies.md#the-safe_harbor-filter-strategy). Neither is in the published 1.4.0 schema's `strategy` enum ([philterd/phisql#40](https://github.com/philterd/phisql/issues/40)), so a tool that validates a policy against the schema, such as the policy editor, reports a policy using them as invalid. Philter does not validate against the schema and accepts them.
 
 ### Date-only strategies
 

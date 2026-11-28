@@ -116,6 +116,20 @@ Uses Phileas 4.6.0.
 
 - **`models` in `GET /api/models`:** holds the same list as the new `localModels`. Use `localModels`.
 
+### Removed
+
+- **The `stateAbbreviation` filter:** Phileas 4.6.0 removes it, and Philter now supports redaction
+  policy schema `1.4.0`, which no longer has `identifiers.stateAbbreviation`
+  ([#235](https://github.com/philterd/philter/issues/235),
+  [philterd/phisql#93](https://github.com/philterd/phisql/issues/93)). The filter matched each two-letter
+  code case-insensitively as a whole word, so common words such as "or", "in", and "me" were redacted as
+  states. A U.S. state on its own is not an identifier HIPAA Safe Harbor requires removing. A policy that
+  still sets `identifiers.stateAbbreviation` is refused with `400` when it is saved, and a stored one is
+  refused with `400` when it is used to redact, so a policy that relied on the filter does not silently stop
+  redacting state codes. To migrate, remove `identifiers.stateAbbreviation` from the policy. Use the
+  `state` filter for full state names, or a custom identifier for two-letter codes, with a pattern suited
+  to your documents, such as an uppercase code between a city and a ZIP code.
+
 ### Fixed
 
 - **Encoded email sent as text:** a `text/plain` body that is an email message with

@@ -96,7 +96,7 @@ nav:
     - 'Sample Policies': 'policies/sample_policies.md'
     - 'Authoring Policies with PhiSQL': 'policies/phisql.md'
     - 'Filter Policies': 'policies/filter_policies.md'
-    - 'Policy Schema 1.3.0 Reference': 'policies/policy_schema.md'
+    - 'Policy Schema 1.4.0 Reference': 'policies/policy_schema.md'
     - 'Filters': 'policies/filters.md'
     - 'All Filters':
       - 'Common Filters':
@@ -129,7 +129,6 @@ nav:
         - 'Counties': 'policies/filters/locations/counties.md'
         - 'Hospitals': 'policies/filters/locations/hospitals.md'
         - 'States': 'policies/filters/locations/states.md'
-        - 'State Abbreviations': 'policies/filters/locations/state-abbreviations.md'
       - 'Persons Names Filters':
         - 'First Names': 'policies/filters/persons_names/first-names.md'
         - 'Persons Names (NER)': 'policies/filters/persons_names/persons-names-ner.md'

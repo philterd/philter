@@ -49,7 +49,6 @@ Philter uses several methods to identify person's names.
 | [Sections](filters/common_filters/sections.md)                                                                                   | Identifies sections in text denoted by                                          |
 | [SSNs](filters/common_filters/ssns-and-tins.md)                                                                                  | Identifies US Social Security Numbers; ITINs have their own filter             |
 | [States](filters/locations/states.md)                 | Identifies US state names                                    |
-| [State Abbreviations](filters/locations/state-abbreviations.md) | Identifies US state names by their abbreviations                                |
 | [Street Addresses](filters/common_filters/street-address.md)                                                                     | Identifies the street line of US-style addresses and PO boxes                   |
 | [Tracking Numbers](filters/common_filters/tracking-numbers.md)                                                                   | Identifies UPS, FedEx, and USPS tracking numbers                                |
 | [URLs](filters/common_filters/urls.md)                                                                                           | Identifies URLs                                                                 |

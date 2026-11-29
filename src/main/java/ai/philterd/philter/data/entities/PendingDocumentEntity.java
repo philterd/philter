@@ -65,6 +65,9 @@ public class PendingDocumentEntity extends AbstractEncryptedEntity {
     private int reclaimCount;
     /** Whether the request asked for the policy's leftover check (leftover_check=true). */
     private boolean leftoverCheckRequested;
+
+    /** With text output, whether the document's metadata segment was requested. */
+    private boolean textMetadata;
     /** The X-Philter-Leftovers value of the completed redaction, or null when the check did not run. */
     private String leftovers;
     /** The X-Philter-Email-Report value of a completed email message, or null for other documents. */
@@ -245,6 +248,14 @@ public class PendingDocumentEntity extends AbstractEncryptedEntity {
 
     public void setLeftoverCheckRequested(final boolean leftoverCheckRequested) {
         this.leftoverCheckRequested = leftoverCheckRequested;
+    }
+
+    public boolean isTextMetadata() {
+        return textMetadata;
+    }
+
+    public void setTextMetadata(final boolean textMetadata) {
+        this.textMetadata = textMetadata;
     }
 
     public String getLeftovers() {

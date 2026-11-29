@@ -404,6 +404,25 @@ public interface PendingDocumentDataServiceContract extends StorageContract {
     }
 
     @Test
+    default void pendingDocumentATextOutputRequestIsKeptWithTheDocument() {
+        final PendingDocumentDataService jobs = storage().pendingDocuments();
+        final String owner = RecordIds.newId();
+        final PendingDocumentEntity asText = job(owner, 10);
+        asText.setOutputMimeType("application/json");
+        asText.setTextMetadata(true);
+        jobs.save(asText);
+        final PendingDocumentEntity asDocument = job(owner, 10);
+        asDocument.setOutputMimeType("application/pdf");
+        jobs.save(asDocument);
+
+        final PendingDocumentEntity read = jobs.findOneByDocumentIdAndUserId(asText.getDocumentId(), owner);
+        assertEquals("application/json", read.getOutputMimeType());
+        assertTrue(read.isTextMetadata());
+        assertFalse(jobs.findOneByDocumentIdAndUserId(asDocument.getDocumentId(), owner).isTextMetadata());
+        assertTrue(jobs.claimNextPending("worker").isTextMetadata(), "the worker reads it from its claim");
+    }
+
+    @Test
     default void pendingDocumentAFairnessKeyIsKeptWithTheDocument() {
         final PendingDocumentDataService jobs = storage().pendingDocuments();
         final String owner = RecordIds.newId();

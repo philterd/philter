@@ -21,6 +21,8 @@ Philter redacts the following content types, selected by the request's `Content-
 
 *   **Email (`message/rfc822`, `.eml`)** and **Outlook (`application/vnd.ms-outlook`, `.msg`)**: Headers and text bodies are redacted according to the filter strategy, as for text, and the response is a MIME message, `message/rfc822`, whatever the input. Redaction is asynchronous by default, as for PDF. See [Email messages](#email-messages).
 
+Any of these document types can instead be returned as its redacted text, as JSON, by sending `Accept: application/json`. See [Text output](#text-output).
+
 Philter does not redact other Office formats (`.doc`, `.xls`, PowerPoint, templates, and macro-enabled files), OpenDocument files, or images.
 
 ## Word and Excel Documents
@@ -287,6 +289,25 @@ Limitations:
 A body declared as `application/vnd.ms-outlook` must be an Outlook message: a legacy Word or Excel file, which shares its container format, is refused with `415 Unsupported Media Type`. A body declared as `message/rfc822` must parse as a MIME message with a block of message headers, and is refused with `415` otherwise. A message larger than [`EMAIL_MAX_BYTES`](../settings.md#redaction-engine), with an attachment larger than `EMAIL_MAX_ATTACHMENT_BYTES`, with more than `EMAIL_MAX_ATTACHMENTS` attachments, or with messages nested more than `EMAIL_MAX_NESTING_DEPTH` deep is refused with `413 Payload Too Large` before redaction starts.
 
 In the [redaction ledger](ledgers.md), the start position of a redaction in an email message is its offset within the header or body part it was found in. Redactions in attachments under `redact` are recorded as well. Removed headers, attachments, and inline images are not detections and are not recorded.
+
+## Text Output
+
+A PDF, Word, Excel, RTF, CSV, or email request to `POST /api/filter` with `Accept: application/json` returns the document's redacted text in place of the redacted document, for example to prepare documents as plain text for AI training or a search index. The text comes from the same detection the document's redaction uses, so each value has the replacement the document would have. The policy, context, page policies, ledger, review sampling, leftover check, and limits apply as for the document. With any other `Accept`, the response is the redacted document, as before. See [Text output](../api_and_sdks/api/filtering_api.md#text-output) for the request, the response, and an example.
+
+The response holds `segments`, the text in document order, each with a `label`, a `status` (`text`, `noText`, or `notScanned`), and `text`, and holds no spans. `metadata=true` adds a last segment labeled `metadata` with the document's properties, redacted with the policy; with the default `removeDocumentProperties: true` in `config.word` or `config.excel`, which also applies to RTF, the document drops them, so it is `notScanned`. Detection is probabilistic, as it is for the document; validate the text against your own data.
+
+The segments of each type:
+
+| Type | Segments |
+|---|---|
+| PDF | `page 1`, `page 2`, and so on: each page's lines, joined with line breaks. A page with no extractable text, such as a scanned page, is `noText`; Philter does not perform OCR. A page whose [page policy](#different-policies-for-different-pages-of-a-pdf) has no filters is `notScanned`. Text under a bounding box is left out. The `metadata` segment holds the document information entries, such as `Title` and `Author`. |
+| Word | `body`, with tables and text boxes, always present; `headers`, `footers`, `footnotes`, `endnotes`; `comments` when `comments` is `redact`; and `tracked changes` when `trackedChanges` is `redact`. One paragraph per line. A part `config.word` leaves unscanned is `notScanned`. |
+| Excel | One segment per worksheet, `sheet: ` and its name (`sheet: People`). Each data row is a set of `header: value` lines, with a blank line between rows; the header is the column's cell in the last header row, or its letter. An `ignore` column under [column rules](#column-rules) is left out. Comments, charts, and other content beyond cells are not included. |
+| RTF | `body`, always present; `headers and footers`; `footnotes`; `comments` when `comments` is `redact`; and `tracked changes` when `trackedChanges` is `redact`. |
+| CSV | One segment, `rows`. Each data row is a set of `header: value` lines, with a blank line between rows. |
+| Email | `headers`, the headers that are kept and redacted, one `Name: value` line each; `body`, the text bodies; `attached message N / headers` and `attached message N / body` for an attached message; and `attachment: <name> / <segment>` for each attachment `attachments: redact` redacts, such as `attachment: report.pdf / page 1`. Attachments that are kept or removed are not included. A message has no `metadata` segment of its own; its attachments do. |
+
+The JSON holds no spans, since a span carries the original value. Use [`/api/explain`](../api_and_sdks/api/filtering_api.md#explain) for spans.
 
 ## Different Policies for Different Pages of a PDF
 

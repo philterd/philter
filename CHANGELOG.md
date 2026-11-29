@@ -14,6 +14,16 @@ Uses Phileas 4.6.0.
 
 ### Added
 
+- **Text output:** `POST /api/filter` with `Accept: application/json` returns a PDF, Word, Excel, RTF,
+  CSV, or email document's redacted text as JSON in place of the redacted document
+  ([#228](https://github.com/philterd/philter/issues/228)): segments in document order, each with a
+  `label` (such as `page 1`, `body`, or `sheet: People`), a `status` (`text`, `noText`, or `notScanned`),
+  and `text`, and the leftover check's result, with each finding's segment, when it runs. `metadata=true`
+  adds the document's metadata segment. The policy, context, page policies, ledger, review sampling, and
+  limits apply as for the document, and a queued document downloads as the JSON. It holds no spans;
+  `/api/explain` returns spans. Any other `Accept` returns the redacted document as before. Adds a
+  database migration (schema version 4). See
+  [Text output](docs/docs/api_and_sdks/api/filtering_api.md#text-output).
 - **CSV redaction:** `POST /api/filter` accepts CSV documents as `text/csv` and returns `text/csv`,
   synchronously or queued, with policies, contexts, and the ledger as for other documents
   ([#223](https://github.com/philterd/philter/issues/223)). Each field is redacted on its own, so a match

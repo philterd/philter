@@ -415,6 +415,7 @@ public final class MongoImport implements AutoCloseable {
                     .append("fairness_round", int64(row, "fairness_round"))
                     .append("fairness_key", text(row, "fairness_key"))
                     .append("leftover_check_requested", bool(row, "leftover_check_requested"))
+                    .append("text_metadata", bool(row, "text_metadata"))
                     .append("leftovers", text(row, "leftovers"))
                     .append("email_report", text(row, "email_report"))
                     .append("notification_pending", bool(row, "notification_pending"));

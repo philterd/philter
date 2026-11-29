@@ -29,13 +29,14 @@ The types of sensitive information found and how each type is redacted is determ
 * `page_policy` - **PDF only.** Optional and repeatable. `<pages>:<policy>` redacts those pages with the named policy instead of `p`, such as `page_policy=2-5,8:records&page_policy=12-:exhibits`. Unassigned pages use `p`, whose `config.pdf` settings render the whole document. See [Different policies for different pages of a PDF](../../redaction/redacting_documents.md#different-policies-for-different-pages-of-a-pdf).
 * `fairness_key` - **Asynchronous PDF, Word, Excel, RTF, CSV, and email only.** Optional. Documents your account queues with different fairness keys take turns in the queue. See [Fairness keys](#fairness-keys).
 * `leftover_check` - Optional, defaults to `false`. `leftover_check=true` requests the policy's [leftover check](../../policies/filter_policies.md#leftover-check) when its mode is `onRequest`. With mode `always` every request is checked and `leftover_check=false` does not change that; with mode `off` the request is refused with `400 Bad Request`.
+* `metadata` - **Text output only.** Optional, defaults to `false`. `metadata=true` adds the document's metadata segment to [text output](#text-output). It is refused with `400 Bad Request` on a request for the redacted document.
 * `sign` - Optional, defaults to `false`. `sign=true` requests an [output signature](../../output_signing.md) on a plain-text response when the deployment has not enabled signing. When signing is enabled in settings, every text response is signed and `sign=false` does not change that. PDF, ZIP, Word, Excel, RTF, CSV, and email requests with `sign=true` are refused with `400 Bad Request`, because those responses are not signed.
 
 ### Headers
 
 * `Authorization` - The value should be set to `Bearer <token>` where `<token>` is your API key.
 * `Content-Type` - `text/plain`, `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (Word), `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (Excel), `application/rtf` or `text/rtf` (RTF), `text/csv` (CSV), `message/rfc822` (`.eml`), or `application/vnd.ms-outlook` (`.msg`).
-* `Accept` - For an email message, `.eml` or `.msg`, `message/rfc822` or `*/*`; for an RTF document, `application/rtf` or `*/*`; for a CSV document, `text/csv` or `*/*`. Any other value is refused with `406 Not Acceptable`.
+* `Accept` - For an email message, `.eml` or `.msg`, `message/rfc822` or `*/*`; for an RTF document, `application/rtf` or `*/*`; for a CSV document, `text/csv` or `*/*`. For a PDF, Word, Excel, RTF, CSV, or email document, `application/json` returns its redacted text instead of the document; see [Text output](#text-output). Any other value is refused with `406 Not Acceptable`.
 
 ### Request Size
 
@@ -196,6 +197,42 @@ curl -k -X POST "https://localhost:8080/api/filter?fairness_key=reviewer-42" \
 * A key is 1 to 64 characters of letters, digits, `.`, `_`, `:` and `-`. Any other value is refused with `400 Bad Request`, as is a key on a request with `async=false`.
 * Fairness keys are designed to change only the order of your own account's documents, not your account's share of the queue relative to other accounts. With MongoDB storage, a document claimed at the moment another is being queued can occasionally give an account one extra turn.
 * Documents queued without a key take turns together, as if they shared one key. An account that never passes a key has its documents claimed in submission order, as before.
+
+### Text output
+
+A PDF, Word, Excel, RTF, CSV, or email request with `Accept: application/json` returns the document's redacted text as JSON in place of the redacted document. The redaction is the same: the policy, the context, page policies, the ledger, review sampling, and the limits apply as for the document, and the same headers are returned. With any other `Accept`, including `*/*` or none, the response is the redacted document.
+
+```
+curl -X POST "https://localhost:8080/api/filter?p=ssn-and-email&async=false" \
+  --data-binary @patient.pdf \
+  -H "Content-Type: application/pdf" \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <token>"
+```
+
+```json
+{"segments":[{"label":"page 1","text":"Patient SSN {{{REDACTED-ssn}}}, email {{{REDACTED-email-address}}}","status":"text"}]}
+```
+
+The same request with a CSV document (`Content-Type: text/csv`) returns one segment:
+
+```json
+{"segments":[{"label":"rows","text":"Name: Avery Quill\nSSN: {{{REDACTED-ssn}}}\nNotes: Email {{{REDACTED-email-address}}}","status":"text"}]}
+```
+
+`segments` holds the document's text in document order. Each segment has a `label` naming the part it comes from, such as `page 1`, `body`, `sheet: People`, `rows`, or `attachment: report.pdf / page 1`, a `status`, and `text`:
+
+| `status` | Meaning |
+|---|---|
+| `text` | `text` is the part's redacted text. |
+| `noText` | The part has no extractable text, such as a scanned PDF page. Philter does not perform OCR. |
+| `notScanned` | A policy setting leaves the part unscanned, such as `headersFooters: keep`. |
+
+`text` is empty unless `status` is `text`. Each document type's segments are listed under [Text output](../../redaction/redacting_documents.md#text-output). `metadata=true` adds a last segment labeled `metadata` with the document's properties, redacted with the policy.
+
+When the policy's [leftover check](../../policies/filter_policies.md#leftover-check) runs, it scans the returned text, `X-Philter-Leftovers` reports its result, and the JSON has `leftoverCheck`, as `/api/explain` returns it. Each finding's `segment` is the label of the segment it is in, and its `characterStart` and `characterEnd` are offsets into that segment's text. No finding carries its text.
+
+The JSON holds no spans, since a span carries the original value; use [`/api/explain`](#explain) for spans. Text output is asynchronous by default, as for the document: the `202 Accepted` response is the same, and the [download](documents_api.md#download) returns the JSON. `sign=true` is refused with `400 Bad Request`, as for the document.
 
 ## Explain
 

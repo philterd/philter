@@ -4620,7 +4620,7 @@
           "Filter"
         ],
         "summary": "Redact text, a PDF, a Word document, an Excel workbook, an RTF document, a CSV document, or an email message.",
-        "description": "Requires the `redact` scope. Text is synchronous and returns text/plain. For PDFs select application/pdf or application/zip with Accept. A Word document or Excel workbook is returned in its own format. An RTF document, application/rtf or text/rtf, is returned as application/rtf. A CSV document, text/csv, is returned as text/csv in its policy's config.csv delimiter, quote, and encoding, with column rules from the policy's tabular, and its fields are not checked for spreadsheet formulas. An email message, message/rfc822 (.eml) or application/vnd.ms-outlook (.msg), is returned as message/rfc822, so select message/rfc822 or */* with Accept. PDF, Word, Excel, RTF, CSV, and email default to async=true, returning application/json with documentId regardless of the selected download format. Set async=false for inline binary output. Async submission captures resolved configuration. Pass sign=true to request a signature when the deployment has not enabled signing. The admin setting is a floor: with it on every response is signed and sign=false does not change that. It applies to the text path, which is the one that is signed; sign=true on a PDF, Word, Excel, RTF, CSV, or email request is refused with 400 rather than answered unsigned.",
+        "description": "Requires the `redact` scope. Text is synchronous and returns text/plain. For PDFs select application/pdf or application/zip with Accept. A Word document or Excel workbook is returned in its own format. An RTF document, application/rtf or text/rtf, is returned as application/rtf. A CSV document, text/csv, is returned as text/csv in its policy's config.csv delimiter, quote, and encoding, with column rules from the policy's tabular, and its fields are not checked for spreadsheet formulas. An email message, message/rfc822 (.eml) or application/vnd.ms-outlook (.msg), is returned as message/rfc822, so select message/rfc822 or */* with Accept. PDF, Word, Excel, RTF, CSV, and email default to async=true, returning application/json with documentId regardless of the selected download format. Set async=false for inline binary output. Async submission captures resolved configuration. With Accept: application/json, a PDF, Word, Excel, RTF, CSV, or email request returns the document's redacted text in place of the document: segments in document order, each with label, status, and text, and the leftover check's result when it ran. It holds no spans; use /api/explain for spans. metadata=true adds the document's metadata segment. A queued document requested this way downloads as the same JSON. Pass sign=true to request a signature when the deployment has not enabled signing. The admin setting is a floor: with it on every response is signed and sign=false does not change that. It applies to the text path, which is the one that is signed; sign=true on a PDF, Word, Excel, RTF, CSV, or email request is refused with 400 rather than answered unsigned.",
         "operationId": "filter",
         "parameters": [
           {
@@ -4692,6 +4692,16 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Text output only (Accept: application/json). true adds the document's metadata segment, such as a PDF's document information or an email message's headers. Default false.",
+            "name": "metadata",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           },
           {
@@ -4768,8 +4778,86 @@
         },
         "responses": {
           "200": {
-            "description": "Redacted text or synchronous binary result.",
+            "description": "Redacted text, the synchronous binary result, or with Accept: application/json a document's redacted text.",
             "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The document's redacted text in place of the document. It holds no spans.",
+                  "type": "object",
+                  "properties": {
+                    "leftoverCheck": {
+                      "description": "Present when the policy's leftover check ran. Each finding's position is in its segment's text. No finding carries its text.",
+                      "type": "object",
+                      "properties": {
+                        "findingCount": {
+                          "type": "integer",
+                          "format": "int32"
+                        },
+                        "findings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "characterEnd": {
+                                "type": "integer",
+                                "format": "int32"
+                              },
+                              "characterStart": {
+                                "type": "integer",
+                                "format": "int32"
+                              },
+                              "classification": {
+                                "type": "string"
+                              },
+                              "confidence": {
+                                "type": "number"
+                              },
+                              "filterType": {
+                                "type": "string"
+                              },
+                              "segment": {
+                                "description": "The label of the segment the finding is in.",
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "performed": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "segments": {
+                      "description": "In document order.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "description": "Such as page 1, body, headers, sheet: People, rows, or attachment: report.pdf / page 1.",
+                            "type": "string"
+                          },
+                          "status": {
+                            "description": "text: the segment's redacted text. noText: the segment has no extractable text, such as a scanned PDF page. notScanned: a policy setting leaves the part unscanned. text is empty unless status is text.",
+                            "type": "string",
+                            "enum": [
+                              "text",
+                              "noText",
+                              "notScanned"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "application/pdf": {
                 "schema": {
                   "type": "string",

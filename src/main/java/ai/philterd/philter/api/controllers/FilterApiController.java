@@ -22,6 +22,8 @@ import ai.philterd.philter.services.filtering.AppliedPolicy;
 import ai.philterd.philter.services.policies.PolicyNotFoundException;
 import ai.philterd.philter.services.filtering.RedactionOutcome;
 import ai.philterd.philter.services.filtering.ResultHeaders;
+import ai.philterd.philter.services.filtering.TextOutput;
+import ai.philterd.philter.api.routing.ExplicitAccept;
 import ai.philterd.phileas.services.filters.filtering.FilterOptions;
 import ai.philterd.philter.services.signing.SigningService;
 import ai.philterd.phileas.model.filtering.BinaryDocumentFilterResult;
@@ -184,6 +186,7 @@ public class FilterApiController extends AbstractApiController {
 
         rejectSigningRequest(sign);
         rejectFairnessKey(async, fairnessKey);
+        rejectMetadata(request);
 
         final String userId = apiKeyEntity.getUserId();
 
@@ -245,6 +248,7 @@ public class FilterApiController extends AbstractApiController {
 
         rejectSigningRequest(sign);
         rejectFairnessKey(async, fairnessKey);
+        rejectMetadata(request);
 
         final String userId = apiKeyEntity.getUserId();
 
@@ -518,6 +522,7 @@ public class FilterApiController extends AbstractApiController {
 
         rejectSigningRequest(sign);
         rejectFairnessKey(async, fairnessKey);
+        rejectMetadata(request);
 
         final String userId = apiKeyEntity.getUserId();
 
@@ -536,6 +541,108 @@ public class FilterApiController extends AbstractApiController {
                 .contentType(MediaType.parseMediaType(outputMimeType))
                 .body(binaryDocumentFilterResult.getDocument());
 
+    }
+
+    /** Text output's {@code metadata} parameter. */
+    static final String METADATA_PARAMETER = "Text output only (Accept: application/json). true adds the document's "
+            + "metadata segment, such as a PDF's document information or an email message's headers. Default false.";
+
+    @Operation(
+            summary = "Filter a document and receive its redacted text as JSON in place of the redacted document.",
+            description = "Accepts each document type /api/filter accepts other than text/plain, with Accept: application/json. "
+                    + "Returns the document's redacted text as segments in document order, each with label, status (text, "
+                    + "noText, or notScanned), and text, and the leftover check's result when it ran. Spans are not "
+                    + "returned; use /api/explain. Asynchronous by default, as for the document; the queued document's "
+                    + "download returns the JSON."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "The redacted text (synchronous path)."),
+            @ApiResponse(responseCode = "202", description = "Job accepted; poll /api/documents/{documentId}/status and download from /api/documents/{documentId}."),
+            @ApiResponse(responseCode = "404", description = "The named policy does not exist."),
+            @ApiResponse(responseCode = "401", description = "Unauthorized.")
+    })
+    @RequiresScope(ApiKeyScope.REDACT)
+    // Only when Accept names application/json, so Accept: */* and no Accept still get the document.
+    @ExplicitAccept(TextOutput.MEDIA_TYPE)
+    @RequestMapping(value = "/api/filter", method = RequestMethod.POST, produces = TextOutput.MEDIA_TYPE,
+            consumes = {MediaType.APPLICATION_PDF_VALUE, DOCX, XLSX, RTF, TEXT_RTF, EML, MSG, CSV})
+    public @ResponseBody ResponseEntity<byte[]> filterDocumentAsText(
+            final @RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,
+            @RequestParam(value = "c", defaultValue = "") String context,
+            @RequestParam(value = "p", defaultValue = "default") String policyName,
+            @RequestParam(value = "async", defaultValue = "true") boolean async,
+            @RequestParam(value = "filename", required = false) String filename,
+            @RequestParam(value = "sign", defaultValue = "false") boolean sign,
+            @Parameter(description = LEFTOVER_CHECK_PARAMETER)
+            @RequestParam(value = "leftover_check", defaultValue = "false") boolean leftoverCheck,
+            @Parameter(description = FAIRNESS_KEY_PARAMETER)
+            @RequestParam(value = "fairness_key", required = false) String fairnessKey,
+            @Parameter(description = METADATA_PARAMETER)
+            @RequestParam(value = "metadata", defaultValue = "false") boolean metadata,
+            final HttpServletRequest request,
+            @RequestBody byte[] body) throws Exception {
+
+        final MimeType mimeType = documentType(request.getContentType());
+        LOGGER.info("Received a {} document to be returned as text. async={}", mimeType, async);
+
+        final ApiKeyEntity apiKeyEntity = getApiKeyEntity(authorizationHeader);
+
+        if(apiKeyEntity == null) {
+            throw new UnauthorizedException("Unauthorized.");
+        }
+
+        rejectSigningRequest(sign);
+        rejectFairnessKey(async, fairnessKey);
+
+        final String userId = apiKeyEntity.getUserId();
+
+        // Read from the request rather than bound, since binding a single value to a list splits it at commas.
+        final List<PagePolicyRequest> pagePolicies = mimeType == MimeType.APPLICATION_PDF
+                ? PagePolicyRequest.parse(request.getParameterValues(PagePolicyRequest.PARAMETER)) : List.of();
+        if (mimeType != MimeType.APPLICATION_PDF) {
+            rejectPagePolicies(request);
+        }
+
+        if (async) {
+            return enqueueBinary(userId, body, mimeType, TextOutput.MEDIA_TYPE, policyName, context, filename,
+                    fairnessKey, pagePolicies, leftoverCheck, metadata);
+        }
+
+        final FilterOptions options = TextOutput.options(options(leftoverCheck), metadata);
+        final RedactionOutcome outcome = pagePolicies.isEmpty()
+                ? redactionService.filter(policyName, userId, context, body, mimeType, filename, options)
+                : redactionService.filter(policyName, userId, context, body, mimeType, filename, pagePolicies, options);
+
+        return ResponseEntity.status(HttpStatus.OK)
+                .headers(policyHeaders(outcome))
+                .header(DOCUMENT_ID_HEADER, outcome.documentId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(TextOutput.json(gson, (BinaryDocumentFilterResult) outcome.result()));
+
+    }
+
+    /** The document type a Content-Type the text output endpoint consumes declares. */
+    private static MimeType documentType(final String contentType) {
+        final String type = contentType == null ? "" : MediaType.parseMediaType(contentType).getType() + "/"
+                + MediaType.parseMediaType(contentType).getSubtype();
+        return switch (type.toLowerCase(java.util.Locale.ROOT)) {
+            case MediaType.APPLICATION_PDF_VALUE -> MimeType.APPLICATION_PDF;
+            case DOCX -> MimeType.APPLICATION_DOCX;
+            case XLSX -> MimeType.APPLICATION_XLSX;
+            case RTF, TEXT_RTF -> MimeType.APPLICATION_RTF;
+            case EML -> MimeType.MESSAGE_RFC822;
+            case MSG -> MimeType.APPLICATION_VND_MS_OUTLOOK;
+            case CSV -> MimeType.TEXT_CSV;
+            default -> throw new ai.philterd.philter.api.exceptions.UnsupportedMediaTypeException(
+                    "Text output is not available for " + type + ".");
+        };
+    }
+
+    /** metadata applies only to text output, so on a document request it is refused rather than ignored. */
+    private static void rejectMetadata(final HttpServletRequest request) {
+        if (request.getParameter("metadata") != null) {
+            throw new BadRequestException("metadata applies only to text output. Send Accept: application/json, or omit metadata.");
+        }
     }
 
     @Operation(
@@ -638,6 +745,15 @@ public class FilterApiController extends AbstractApiController {
                                                  final String filename, final String fairnessKey,
                                                  final List<PagePolicyRequest> pagePolicies,
                                                  final boolean leftoverCheck) throws PolicyNotFoundException {
+        return enqueueBinary(userId, body, inputMimeType, outputMimeType, policyName, contextName, filename, fairnessKey,
+                pagePolicies, leftoverCheck, false);
+    }
+
+    private ResponseEntity<byte[]> enqueueBinary(final String userId, final byte[] body, final MimeType inputMimeType,
+                                                 final String outputMimeType, final String policyName, final String contextName,
+                                                 final String filename, final String fairnessKey,
+                                                 final List<PagePolicyRequest> pagePolicies,
+                                                 final boolean leftoverCheck, final boolean textMetadata) throws PolicyNotFoundException {
 
         if (inputMimeType == MimeType.APPLICATION_PDF) {
             // Page sets are checked against the document here, so a mistake is refused rather than failing the job.
@@ -706,6 +822,7 @@ public class FilterApiController extends AbstractApiController {
         // Refused now, against the captured policy, rather than failing the job later.
         redactionService.refuseLeftoverCheckIfOff(effectiveJson, options(leftoverCheck));
         entity.setLeftoverCheckRequested(leftoverCheck);
+        entity.setTextMetadata(textMetadata);
         // Drawn now, with the captured policy, so this response can report it; the worker's later draw is not used.
         final boolean reviewSampled = redactionService.selectForReview(effectiveJson);
         pendingDocumentDataService.save(entity);

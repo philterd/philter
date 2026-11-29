@@ -90,6 +90,7 @@ public class SqlitePendingDocumentDataService extends StoredPendingDocumentDataS
         entity.setClaimExpiresAt(row.date("claim_expires_at"));
         entity.setReclaimCount(row.intValue("reclaim_count"));
         entity.setLeftoverCheckRequested(row.intValue("leftover_check_requested") != 0);
+        entity.setTextMetadata(row.intValue("text_metadata") != 0);
         entity.setLeftovers(row.string("leftovers"));
         entity.setEmailReport(row.string("email_report"));
         return entity;
@@ -158,8 +159,8 @@ public class SqlitePendingDocumentDataService extends StoredPendingDocumentDataS
                     + "input_size, effective_hash, effective_json, effective_key, status, error_message, input, "
                     + "input_encrypted_key, output, output_encrypted_key, submitted_at, started_at, completed_at, claimed_by, "
                     + "claimed_at, claim_token, claim_expires_at, reclaim_count, fairness_round, fairness_key, "
-                    + "leftover_check_requested, leftovers, email_report) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    + "leftover_check_requested, leftovers, email_report, text_metadata) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     id, entity.getUserId(), entity.getDocumentId(), entity.getFileName(), entity.getInputMimeType(),
                     entity.getOutputMimeType(), entity.getPolicyName(), entity.getPolicyVersion(), entity.getPolicyContentHash(),
                     entity.getContextName(), entity.getClientIpAddress(),
@@ -170,7 +171,8 @@ public class SqlitePendingDocumentDataService extends StoredPendingDocumentDataS
                     output == null ? null : output.key(), entity.getSubmittedAt(), entity.getStartedAt(),
                     entity.getCompletedAt(), entity.getClaimedBy(), entity.getClaimedAt(), entity.getClaimToken(),
                     entity.getClaimExpiresAt(), entity.getReclaimCount(), plan.round(), entity.getFairnessKey(),
-                    entity.isLeftoverCheckRequested() ? 1 : 0, entity.getLeftovers(), entity.getEmailReport());
+                    entity.isLeftoverCheckRequested() ? 1 : 0, entity.getLeftovers(), entity.getEmailReport(),
+                    entity.isTextMetadata() ? 1 : 0);
         });
         return id;
     }

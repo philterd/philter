@@ -66,6 +66,7 @@ public final class PendingDocumentDocuments {
         entity.setClaimExpiresAt(document.getDate("claim_expires_at"));
         entity.setReclaimCount(document.getInteger("reclaim_count", 0));
         entity.setLeftoverCheckRequested(document.getBoolean("leftover_check_requested", false));
+        entity.setTextMetadata(document.getBoolean("text_metadata", false));
         entity.setLeftovers(document.getString("leftovers"));
         entity.setEmailReport(document.getString("email_report"));
         return entity;
@@ -96,6 +97,7 @@ public final class PendingDocumentDocuments {
         document.put("context_name", entity.getContextName());
         document.put("fairness_key", entity.getFairnessKey());
         document.put("leftover_check_requested", entity.isLeftoverCheckRequested());
+        document.put("text_metadata", entity.isTextMetadata());
         document.put("leftovers", entity.getLeftovers());
         document.put("email_report", entity.getEmailReport());
         document.put("client_ip_address", entity.getClientIpAddress());

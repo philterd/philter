@@ -125,6 +125,8 @@ class StorageMigrationIT {
         job.setInput("a document to redact".getBytes(StandardCharsets.UTF_8));
         job.setEffectiveJson(effectiveJson);
         job.setEffectiveHash(PolicyVersionDataService.contentHash(effectiveJson));
+        job.setOutputMimeType("application/json");
+        job.setTextMetadata(true);
         return job;
     }
 
@@ -316,6 +318,7 @@ class StorageMigrationIT {
         final PendingDocumentEntity finished = mongo.pendingDocuments().findOneByDocumentIdAndUserId(filled.documentId(),
                 filled.userId());
         assertArrayEquals(filled.output(), finished.getOutput());
+        assertTrue(finished.isTextMetadata(), "a text output request is copied");
         assertEquals(1, mongo.pendingDocuments().pendingNotifications(10).size());
         assertEquals("delivery secret", mongo.webhookDeliveries().claimNextDue(new Date()).getSecret());
         final Map<String, Long> counts = mongo.piiCountData().list(LocalDate.now(ZoneOffset.UTC), LocalDate.now(ZoneOffset.UTC),
@@ -327,7 +330,7 @@ class StorageMigrationIT {
         final var migrated = mongo.auditLog().find(null, AuditLogEvent.STORAGE_MIGRATED.getAuditLogEvent(), null, null, 0, 10);
         assertEquals(1, migrated.size());
         assertTrue(migrated.get(0).details().contains("source: " + sqlitePath), migrated.get(0).details());
-        assertEquals(3, new Document(mongoClient.getDatabase("philter").getCollection("schema_version")
+        assertEquals(4, new Document(mongoClient.getDatabase("philter").getCollection("schema_version")
                 .find(new Document("_id", "version")).first()).getInteger("version"));
 
     }

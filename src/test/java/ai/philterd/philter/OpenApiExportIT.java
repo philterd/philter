@@ -139,7 +139,7 @@ class OpenApiExportIT {
             final JsonObject filtering = paths.getAsJsonObject("/api/filter").getAsJsonObject("post");
             assertEquals(java.util.Set.of("application/pdf", "application/zip", "text/plain",
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/rtf", "text/csv", "message/rfc822"), filtering
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/rtf", "text/csv", "message/rfc822", "application/json"), filtering
                     .getAsJsonObject("responses").getAsJsonObject("200").getAsJsonObject("content").keySet());
             assertTrue(filtering.getAsJsonObject("requestBody").getAsJsonObject("content").has("application/vnd.ms-outlook"));
             assertTrue(filtering.getAsJsonObject("requestBody").getAsJsonObject("content").has("application/rtf"));

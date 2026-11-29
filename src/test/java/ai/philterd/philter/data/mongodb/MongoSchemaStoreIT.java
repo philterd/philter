@@ -84,7 +84,7 @@ class MongoSchemaStoreIT extends AbstractMongoIT {
     @Test
     void aNewDatabaseRecordsThisReleasesVersion() {
         final int expected = SchemaMigrator.expectedVersion(MongoMigrations.all(mongoClient));
-        assertEquals(3, expected);
+        assertEquals(4, expected);
         assertEquals(expected, migrator(MongoMigrations.all(mongoClient)).migrate());
         assertEquals(expected, version().getInteger("version"));
     }

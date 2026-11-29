@@ -154,6 +154,11 @@ public class ApiDocumentationConfig {
                     + "with Accept. PDF, Word, Excel, RTF, CSV, and email default to async=true, "
                     + "returning application/json with documentId regardless of the selected download format. "
                     + "Set async=false for inline binary output. Async submission captures resolved configuration. "
+                    + "With Accept: application/json, a PDF, Word, Excel, RTF, CSV, or email request returns the "
+                    + "document's redacted text in place of the document: segments in document order, each with label, "
+                    + "status, and text, and the leftover check's result when it ran. It holds no spans; use "
+                    + "/api/explain for spans. metadata=true adds the document's metadata segment. A queued document "
+                    + "requested this way downloads as the same JSON. "
                     + ai.philterd.philter.api.controllers.FilterApiController.SIGN_PARAMETER
                     + " It applies to the text path, which is the one that is signed; sign=true on a PDF, Word,"
                     + " Excel, RTF, CSV, or email request is refused with 400 rather than answered unsigned.");
@@ -166,14 +171,15 @@ public class ApiDocumentationConfig {
                     .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.CSV, new MediaType().schema(new BinarySchema()))
                     .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.EML, new MediaType().schema(new BinarySchema()))
                     .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.MSG, new MediaType().schema(new BinarySchema())));
-            response(filter, "200", "Redacted text or synchronous binary result.", content("text/plain", new StringSchema())
+            response(filter, "200", "Redacted text, the synchronous binary result, or with Accept: application/json a document's redacted text.", content("text/plain", new StringSchema())
                     .addMediaType("application/pdf", new MediaType().schema(new BinarySchema()))
                     .addMediaType("application/zip", new MediaType().schema(new BinarySchema()))
                     .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.DOCX, new MediaType().schema(new BinarySchema()))
                     .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.XLSX, new MediaType().schema(new BinarySchema()))
                     .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.RTF, new MediaType().schema(new BinarySchema()))
                     .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.CSV, new MediaType().schema(new BinarySchema()))
-                    .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.EML, new MediaType().schema(new BinarySchema())));
+                    .addMediaType(ai.philterd.philter.api.controllers.FilterApiController.EML, new MediaType().schema(new BinarySchema()))
+                    .addMediaType("application/json", new MediaType().schema(textOutputSchema())));
             response(filter, "202", "Document accepted; poll status and download the result.",
                     content("application/json", object("documentId", new StringSchema())));
             for (String status : new String[]{"200", "202"}) {
@@ -269,6 +275,28 @@ public class ApiDocumentationConfig {
     }
     private static void json(OpenAPI api, String path, String verb, Class<?> type) {
         response(op(api, path, verb), "200", "OK", content("application/json", model(api, type)));
+    }
+    /** A document's redacted text, returned by /api/filter with Accept: application/json. */
+    private static ObjectSchema textOutputSchema() {
+        final StringSchema status = new StringSchema();
+        status.setEnum(java.util.List.of("text", "noText", "notScanned"));
+        status.description("text: the segment's redacted text. noText: the segment has no extractable text, such as a "
+                + "scanned PDF page. notScanned: a policy setting leaves the part unscanned. text is empty unless status is text.");
+        final ObjectSchema schema = object(
+                "segments", new ArraySchema().items(object("label", new StringSchema()
+                                .description("Such as page 1, body, headers, sheet: People, rows, or attachment: report.pdf / page 1."),
+                        "status", status, "text", new StringSchema())).description("In document order."),
+                "leftoverCheck", object("performed", new BooleanSchema(), "reason", new StringSchema(),
+                                "findingCount", new IntegerSchema(),
+                                "findings", new ArraySchema().items(object("filterType", new StringSchema(),
+                                        "classification", new StringSchema(), "segment", new StringSchema()
+                                                .description("The label of the segment the finding is in."),
+                                        "characterStart", new IntegerSchema(), "characterEnd", new IntegerSchema(),
+                                        "confidence", new NumberSchema())))
+                        .description("Present when the policy's leftover check ran. Each finding's position is in its "
+                                + "segment's text. No finding carries its text."));
+        schema.description("The document's redacted text in place of the document. It holds no spans.");
+        return schema;
     }
     private static Content content(String media, Schema<?> schema) {
         return new Content().addMediaType(media, new MediaType().schema(schema));

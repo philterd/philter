@@ -173,13 +173,14 @@ public class RedactionWorker {
                             throw new IllegalStateException("Redaction job claim expired or was superseded.");
                         }
                     },
-                    ai.philterd.phileas.services.filters.filtering.FilterOptions.defaults()
-                            .withLeftoverCheck(job.isLeftoverCheckRequested())
+                    workerOptions(job)
             ).result();
 
             final byte[] output;
             if (result instanceof BinaryDocumentFilterResult binaryResult) {
-                output = BinaryOutput.encode(binaryResult.getDocument(), job.getOutputMimeType());
+                output = TextOutput.isRequested(job.getOutputMimeType())
+                        ? TextOutput.json(gson, binaryResult)
+                        : BinaryOutput.encode(binaryResult.getDocument(), job.getOutputMimeType());
             } else {
                 throw new IllegalStateException("Async worker received non-binary filter result for document " + job.getDocumentId());
             }
@@ -226,11 +227,14 @@ public class RedactionWorker {
     }
 
 
-    /**
-     * What a failed job's status and webhook say. A refusal the caller can act on keeps its message; any other
-     * failure is internal (a document library error, an unreachable model service naming its host) and is
-     * described only in the log, which records it with the document ID.
-     */
+    /** The redaction options the job's request asked for: the leftover check, and text output. */
+    static ai.philterd.phileas.services.filters.filtering.FilterOptions workerOptions(final PendingDocumentEntity job) {
+        final ai.philterd.phileas.services.filters.filtering.FilterOptions options =
+                ai.philterd.phileas.services.filters.filtering.FilterOptions.defaults()
+                        .withLeftoverCheck(job.isLeftoverCheckRequested());
+        return TextOutput.isRequested(job.getOutputMimeType()) ? TextOutput.options(options, job.isTextMetadata()) : options;
+    }
+
     /** A failure the caller can act on: the policy or context it named, or a document over the limits or refused. */
     static boolean callerCaused(final Exception ex) {
         return ex instanceof PolicyResolutionException || ex instanceof PolicyNotFoundException
@@ -241,6 +245,11 @@ public class RedactionWorker {
                 || ex instanceof ai.philterd.philter.api.exceptions.BadRequestException;
     }
 
+    /**
+     * What a failed job's status and webhook say. A refusal the caller can act on keeps its message; any other
+     * failure is internal (a document library error, an unreachable model service naming its host) and is
+     * described only in the log, which records it with the document ID.
+     */
     static String failureMessage(final Exception ex) {
         if (callerCaused(ex)) {
             return ex.getMessage();

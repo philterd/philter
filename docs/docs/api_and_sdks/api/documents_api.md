@@ -130,7 +130,7 @@ Returns `404 Not Found` if no document with that id exists for the calling user.
 
 | Response       | Meaning                                                                                   |
 |----------------|-------------------------------------------------------------------------------------------|
-| `200 OK`       | Redacted bytes. `Content-Type` matches the requested output (`application/pdf`, `application/zip`, or the Word or Excel type the document was submitted as). |
+| `200 OK`       | Redacted bytes. `Content-Type` matches the requested output (`application/pdf`, `application/zip`, the type the document was submitted as, or `application/json` for a document submitted with `Accept: application/json`, whose download is its [text output](filtering_api.md#text-output)). |
 | `409 Conflict` | The document exists but the redaction has not yet completed. Poll the status endpoint and retry. |
 | `410 Gone`     | The redaction failed. Inspect the status response (or webhook) for the error message.             |
 | `404 Not Found`| No document with that id exists for the calling user (or it has been TTL-evicted).        |

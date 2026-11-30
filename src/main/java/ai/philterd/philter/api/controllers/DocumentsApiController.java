@@ -251,8 +251,9 @@ public class DocumentsApiController extends AbstractApiController {
 
     /**
      * What a completed document's redaction reported, as a synchronous response carries it: the leftover check, the
-     * email report, and X-Philter-Review: leftovers when the check found something. The review selection is on the
-     * 202 that accepted the document, not repeated here.
+     * email report, the number of warnings about the policy, and X-Philter-Review with leftovers when the check found
+     * something and warnings when there are warnings. The review selection is on the 202 that accepted the document,
+     * not repeated here.
      */
     static HttpHeaders resultHeaders(final PendingDocumentEntity entity) {
         final HttpHeaders headers = new HttpHeaders();
@@ -265,7 +266,11 @@ public class DocumentsApiController extends AbstractApiController {
         if (entity.getEmailReport() != null) {
             headers.set(ResultHeaders.EMAIL_REPORT, entity.getEmailReport());
         }
-        final String review = ResultHeaders.review(false, ResultHeaders.found(entity.getLeftovers()));
+        if (entity.getWarnings() != null) {
+            headers.set(ResultHeaders.WARNINGS, entity.getWarnings());
+        }
+        final String review = ResultHeaders.review(false, ResultHeaders.found(entity.getLeftovers()),
+                entity.getWarnings() != null);
         if (review != null) {
             headers.set(FilterApiController.REVIEW_HEADER, review);
         }

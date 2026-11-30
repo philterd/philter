@@ -92,8 +92,9 @@ public class FilterApiController extends AbstractApiController {
     public static final String PAGE_POLICIES_HEADER = "X-Philter-Page-Policies";
     /**
      * The reasons a request is flagged for review, separated by ", ": {@value #REVIEW_SAMPLED} when the policy's
-     * config.review.samplingRate selected it, and leftovers when its leftover check found something. A queued document
-     * is drawn for when it is accepted, so the 202 carries sampled; leftovers is on its status and download responses.
+     * config.review.samplingRate selected it, leftovers when its leftover check found something, and warnings when the
+     * redaction reported warnings about the policy. A queued document is drawn for when it is accepted, so the 202
+     * carries sampled; leftovers and warnings are on its status and download responses.
      */
     public static final String REVIEW_HEADER = "X-Philter-Review";
     public static final String REVIEW_SAMPLED = "sampled";
@@ -874,8 +875,8 @@ public class FilterApiController extends AbstractApiController {
 
     /**
      * Adds what the redaction found beyond its output: {@link ResultHeaders#LEFTOVERS} when the leftover check ran,
-     * {@link ResultHeaders#EMAIL_REPORT} for an email message, and {@link #REVIEW_HEADER} with each reason that
-     * applies, such as {@code sampled, leftovers}.
+     * {@link ResultHeaders#EMAIL_REPORT} for an email message, {@link ResultHeaders#WARNINGS} when there are warnings
+     * about the policy, and {@link #REVIEW_HEADER} with each reason that applies, such as {@code sampled, leftovers}.
      */
     static void addResultHeaders(final HttpHeaders headers, final RedactionOutcome outcome) {
         if (outcome.result() == null) {
@@ -889,7 +890,12 @@ public class FilterApiController extends AbstractApiController {
         if (emailReport != null) {
             headers.set(ResultHeaders.EMAIL_REPORT, emailReport);
         }
-        final String review = ResultHeaders.review(outcome.result().isReviewSampled(), ResultHeaders.found(leftovers));
+        final String warnings = ResultHeaders.warnings(outcome.result());
+        if (warnings != null) {
+            headers.set(ResultHeaders.WARNINGS, warnings);
+        }
+        final String review = ResultHeaders.review(outcome.result().isReviewSampled(), ResultHeaders.found(leftovers),
+                warnings != null);
         if (review != null) {
             headers.set(REVIEW_HEADER, review);
         }

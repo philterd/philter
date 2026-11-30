@@ -73,6 +73,15 @@ class ExcelColumnRulesApiIT {
             + "{\"header\":\"Account ID\",\"action\":\"ignore\"},"
             + "{\"header\":\"Notes\",\"action\":\"filter\",\"filters\":[\"emailAddress\"]}]}]}}";
 
+    /** A redact rule for a header the workbook does not have, with the other columns kept: nothing is redacted. */
+    private static final String UNMATCHED_RULE = "{" + IDENTIFIERS + ",\"tabular\":{\"sheets\":[{\"worksheet\":\"Patients\","
+            + "\"unlistedColumns\":\"ignore\","
+            + "\"columns\":[{\"header\":\"Social Security\",\"action\":\"redact\",\"strategies\":[{\"strategy\":\"MASK\"}]}]}]}}";
+
+    /** As UNMATCHED_RULE, with every request selected for review. */
+    private static final String UNMATCHED_RULE_SAMPLED = UNMATCHED_RULE.substring(0, UNMATCHED_RULE.length() - 1)
+            + ",\"config\":{\"review\":{\"samplingRate\":1.0}}}";
+
     @Autowired private Environment environment;
     @Autowired private UserService userService;
     @Autowired private ApiKeyDataService apiKeyDataService;
@@ -213,6 +222,56 @@ class ExcelColumnRulesApiIT {
                 + ",\"tabular\":{\"sheets\":[{\"columns\":[{\"header\":\"SSN\",\"action\":\"bogus\"}]}]}}");
         assertEquals(400, invalid.statusCode(), text(invalid));
         assertTrue(text(invalid).contains("tabular column action must be one of redact, ignore, and filter"), text(invalid));
+    }
+
+    @Test
+    @DisplayName("A column rule that matches no column is reported with X-Philter-Warnings and flags the workbook for review")
+    void anUnmatchedRuleIsReportedAsAWarning() throws Exception {
+        assertEquals(201, savePolicy("unmatched-rule", UNMATCHED_RULE).statusCode());
+        final HttpResponse<byte[]> response = redact("?p=unmatched-rule&async=false", workbook("Patients", PATIENTS));
+        assertEquals(200, response.statusCode(), text(response));
+
+        // The rule did nothing, so the SSN column is returned unchanged.
+        assertEquals("123-45-6789", cells(response.body()).get(1).get(1));
+        assertEquals("1", response.headers().firstValue("X-Philter-Warnings").orElse(null));
+        assertEquals("warnings", response.headers().firstValue("X-Philter-Review").orElse(null));
+    }
+
+    @Test
+    @DisplayName("A workbook whose column rules all match a column has no X-Philter-Warnings and no warnings review reason")
+    void matchedRulesHaveNoWarnings() throws Exception {
+        assertEquals(201, savePolicy("matched-rules", RULES).statusCode());
+        final HttpResponse<byte[]> response = redact("?p=matched-rules&async=false", workbook("Patients", PATIENTS));
+        assertEquals(200, response.statusCode(), text(response));
+        assertTrue(response.headers().firstValue("X-Philter-Warnings").isEmpty());
+        assertTrue(response.headers().firstValue("X-Philter-Review").isEmpty());
+    }
+
+    @Test
+    @DisplayName("X-Philter-Review lists warnings after sampled when both apply")
+    void warningsAreListedWithSampled() throws Exception {
+        assertEquals(201, savePolicy("unmatched-sampled", UNMATCHED_RULE_SAMPLED).statusCode());
+        final HttpResponse<byte[]> response = redact("?p=unmatched-sampled&async=false", workbook("Patients", PATIENTS));
+        assertEquals(200, response.statusCode(), text(response));
+        assertEquals("sampled, warnings", response.headers().firstValue("X-Philter-Review").orElse(null));
+    }
+
+    @Test
+    @DisplayName("A queued workbook's status and download report its warnings")
+    void aQueuedWorkbookReportsItsWarnings() throws Exception {
+        assertEquals(201, savePolicy("unmatched-queued", UNMATCHED_RULE).statusCode());
+        final HttpResponse<byte[]> accepted = redact("?p=unmatched-queued", workbook("Patients", PATIENTS));
+        assertEquals(202, accepted.statusCode(), text(accepted));
+        assertTrue(accepted.headers().firstValue("X-Philter-Warnings").isEmpty(), "known only once the redaction ran");
+        final String documentId = gson.fromJson(text(accepted), JsonObject.class).get("documentId").getAsString();
+        assertEquals("COMPLETE", awaitStatus(documentId).get("status").getAsString());
+
+        for (final String path : List.of("/api/documents/" + documentId + "/status", "/api/documents/" + documentId)) {
+            final HttpResponse<byte[]> response = send(authenticated(path).GET().build());
+            assertEquals(200, response.statusCode(), path);
+            assertEquals("1", response.headers().firstValue("X-Philter-Warnings").orElse(null), path);
+            assertEquals("warnings", response.headers().firstValue("X-Philter-Review").orElse(null), path);
+        }
     }
 
 }

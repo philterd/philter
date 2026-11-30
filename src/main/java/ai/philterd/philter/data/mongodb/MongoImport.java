@@ -418,6 +418,7 @@ public final class MongoImport implements AutoCloseable {
                     .append("text_metadata", bool(row, "text_metadata"))
                     .append("leftovers", text(row, "leftovers"))
                     .append("email_report", text(row, "email_report"))
+                    .append("warnings", text(row, "warnings"))
                     .append("notification_pending", bool(row, "notification_pending"));
             // Left out, not null, when unset: claims and publication match on the field being absent.
             putIfPresent(job, "publication_started_at", date(row, "publication_started_at"));

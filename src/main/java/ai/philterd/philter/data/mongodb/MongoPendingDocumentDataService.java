@@ -298,6 +298,7 @@ public class MongoPendingDocumentDataService extends StoredPendingDocumentDataSe
                 Updates.set("status", PendingDocumentEntity.STATUS_COMPLETE),
                 Updates.set("leftovers", report.leftovers()),
                 Updates.set("email_report", report.emailReport()),
+                Updates.set("warnings", report.warnings()),
                 Updates.set("output", new Binary(output.ciphertext())),
                 Updates.set("output_encrypted_key", output.key()),
                 Updates.set("completed_at", now),

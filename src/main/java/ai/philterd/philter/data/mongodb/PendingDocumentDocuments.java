@@ -69,6 +69,7 @@ public final class PendingDocumentDocuments {
         entity.setTextMetadata(document.getBoolean("text_metadata", false));
         entity.setLeftovers(document.getString("leftovers"));
         entity.setEmailReport(document.getString("email_report"));
+        entity.setWarnings(document.getString("warnings"));
         return entity;
     }
 
@@ -100,6 +101,7 @@ public final class PendingDocumentDocuments {
         document.put("text_metadata", entity.isTextMetadata());
         document.put("leftovers", entity.getLeftovers());
         document.put("email_report", entity.getEmailReport());
+        document.put("warnings", entity.getWarnings());
         document.put("client_ip_address", entity.getClientIpAddress());
         document.put("input_size", entity.getInput() == null ? 0L : (long) entity.getInput().length);
         document.put("effective_hash", entity.getEffectiveHash());

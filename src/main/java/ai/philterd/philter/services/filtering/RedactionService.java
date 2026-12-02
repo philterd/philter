@@ -826,7 +826,7 @@ public class RedactionService {
     }
 
     private Policy resolveEffectivePolicy(final String policyJson, final UserEntity userEntity) {
-        // Resolve the account FPE key and derive its tweak. FF3-1
+        // Resolve the account FPE key and derive its tweak. FF3
         // requires a hex key and hex tweak; a stable key+tweak makes format-preserving encryption
         // deterministic for the user so the FPE_ENCRYPT_REPLACE strategy preserves referential integrity.
         // The key is injected into the policy as a fallback when the policy supplies no fpe object. It is

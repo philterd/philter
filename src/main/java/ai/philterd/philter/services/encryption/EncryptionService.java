@@ -53,7 +53,7 @@ public abstract class EncryptionService {
     }
 
     /**
-     * Generates a key for FF3-1 format-preserving encryption (used by the {@code FPE_ENCRYPT_REPLACE}
+     * Generates a key for FF3 format-preserving encryption (used by the {@code FPE_ENCRYPT_REPLACE}
      * strategy): 32 random bytes (AES-256) encoded as 64 lowercase hex characters. FF3 requires a
      * hex-encoded 128/192/256-bit key, so a hex string of this length is mandatory — note this is a
      * different encoding from {@link #generateEncryptionKey()}, which returns a Base64 AES key.
@@ -65,10 +65,10 @@ public abstract class EncryptionService {
     }
 
     /**
-     * Derives the FF3-1 tweak for a user deterministically from their FPE key, so the same input always
+     * Derives the FF3 tweak for a user deterministically from their FPE key, so the same input always
      * encrypts to the same format-preserving output for that user (FPE provides referential integrity
-     * by being deterministic). Returns 16 hex characters — an 8-byte / 64-bit FF3 tweak, which FF3
-     * requires to be hex of 56 or 64 bits.
+     * by being deterministic). Returns 16 hex characters, a 64-bit tweak, so the cipher is the original FF3; a 56-bit
+     * (14 hex character) tweak would make it FF3-1.
      */
     public static String deriveFpeTweak(final String fpeKey) {
         return hashSha256(fpeKey).substring(0, 16);

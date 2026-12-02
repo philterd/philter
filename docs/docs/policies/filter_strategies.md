@@ -151,7 +151,7 @@ An example policy using the `HASH_SHA256_REPLACE` filter strategy:
 
 ### The FPE\_ENCRYPT\_REPLACE Filter Strategy
 
-The `FPE_ENCRYPT_REPLACE` filter strategy uses format-preserving encryption (FPE) to encrypt the sensitive information. Philter uses the FF3-1 algorithm for format-preserving encryption.
+The `FPE_ENCRYPT_REPLACE` filter strategy uses format-preserving encryption (FPE) to encrypt the sensitive information. Philter uses the FF3 algorithm, with a 64-bit tweak it derives from the account's FPE key, for format-preserving encryption.
 
 By default you do not need to supply a key. Philter manages a stable format-preserving-encryption key for each user automatically and applies it at redaction time, so selecting the `FPE_ENCRYPT_REPLACE` strategy is enough:
 

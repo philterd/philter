@@ -11,7 +11,7 @@ Not all redaction strategies support reversal. Re-identification works only when
 | Strategy | How it works |
 |---|---|
 | `CRYPTO_REPLACE` | The original value is encrypted with AES-256-GCM using a key stored in the policy. The replacement is the Base64-encoded ciphertext wrapped in double braces: `{{<base64>}}`. |
-| `FPE_ENCRYPT_REPLACE` | The original value is encrypted using FF3-1 format-preserving encryption. The replacement looks like the original (digits stay digits, letters stay letters). |
+| `FPE_ENCRYPT_REPLACE` | The original value is encrypted using FF3 format-preserving encryption. The replacement looks like the original (digits stay digits, letters stay letters). |
 
 Strategies that produce random or static replacements (such as `REDACT`, `RANDOM_REPLACE`, or `HASH_SHA256_REPLACE`) cannot be reversed through this endpoint. If you need to recover those originals, consult the [Redaction Ledger](ledgers.md), which stores the original token alongside its replacement for every redaction in a ledger-enabled context.
 

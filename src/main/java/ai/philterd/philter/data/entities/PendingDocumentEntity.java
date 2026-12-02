@@ -72,6 +72,8 @@ public class PendingDocumentEntity extends AbstractEncryptedEntity {
     private String leftovers;
     /** The X-Philter-Email-Report value of a completed email message, or null for other documents. */
     private String emailReport;
+    /** The X-Philter-Warnings value of the completed redaction, or null when it had no warnings. */
+    private String warnings;
 
     @Override
     public String getId() {
@@ -272,6 +274,14 @@ public class PendingDocumentEntity extends AbstractEncryptedEntity {
 
     public void setEmailReport(final String emailReport) {
         this.emailReport = emailReport;
+    }
+
+    public String getWarnings() {
+        return warnings;
+    }
+
+    public void setWarnings(final String warnings) {
+        this.warnings = warnings;
     }
 
     public String getClaimToken() { return claimToken; }

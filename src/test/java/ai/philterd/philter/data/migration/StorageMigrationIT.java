@@ -27,6 +27,7 @@ import ai.philterd.philter.data.entities.WebhookDeliveryEntity;
 import ai.philterd.philter.data.mongodb.MongoStorageUnderTest;
 import ai.philterd.philter.data.services.AdminSettingsDataService;
 import ai.philterd.philter.data.services.LedgerDataService;
+import ai.philterd.philter.data.services.PendingDocumentDataService;
 import ai.philterd.philter.data.services.PolicyVersionDataService;
 import ai.philterd.philter.data.services.UserService;
 import ai.philterd.philter.data.sqlite.SqliteExport;
@@ -209,7 +210,8 @@ class StorageMigrationIT {
             final PendingDocumentEntity claim = storage.pendingDocuments().claimNextPending("worker");
             final byte[] output = "the redacted document".getBytes(StandardCharsets.UTF_8);
             assertTrue(storage.pendingDocuments().beginPublication(claim.getId(), claim.getClaimToken()));
-            assertTrue(storage.pendingDocuments().markComplete(claim.getId(), jordan.getId(), claim.getClaimToken(), output));
+            assertTrue(storage.pendingDocuments().markComplete(claim.getId(), jordan.getId(), claim.getClaimToken(), output,
+                    new PendingDocumentDataService.ResultReport("0", null, "1")));
             final WebhookDeliveryEntity delivery = new WebhookDeliveryEntity();
             delivery.setId(claim.getId());
             delivery.setUserId(jordan.getId());
@@ -319,6 +321,7 @@ class StorageMigrationIT {
                 filled.userId());
         assertArrayEquals(filled.output(), finished.getOutput());
         assertTrue(finished.isTextMetadata(), "a text output request is copied");
+        assertEquals("1", finished.getWarnings(), "the warning count is copied");
         assertEquals(1, mongo.pendingDocuments().pendingNotifications(10).size());
         assertEquals("delivery secret", mongo.webhookDeliveries().claimNextDue(new Date()).getSecret());
         final Map<String, Long> counts = mongo.piiCountData().list(LocalDate.now(ZoneOffset.UTC), LocalDate.now(ZoneOffset.UTC),
@@ -330,7 +333,7 @@ class StorageMigrationIT {
         final var migrated = mongo.auditLog().find(null, AuditLogEvent.STORAGE_MIGRATED.getAuditLogEvent(), null, null, 0, 10);
         assertEquals(1, migrated.size());
         assertTrue(migrated.get(0).details().contains("source: " + sqlitePath), migrated.get(0).details());
-        assertEquals(4, new Document(mongoClient.getDatabase("philter").getCollection("schema_version")
+        assertEquals(5, new Document(mongoClient.getDatabase("philter").getCollection("schema_version")
                 .find(new Document("_id", "version")).first()).getInteger("version"));
 
     }

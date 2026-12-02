@@ -3910,7 +3910,13 @@
                 }
               },
               "X-Philter-Review": {
-                "description": "leftovers when the document's leftover check found something.",
+                "description": "leftovers when the document's leftover check found something, and warnings when its redaction reported warnings about the policy, separated by \", \".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Philter-Warnings": {
+                "description": "The number of warnings about the policy the redaction reported, such as a column rule whose header matches no column of an Excel or CSV document, which leaves that column to unlistedColumns. Absent when there are none. Each warning holds only values from the policy, never document content. Only once the document is COMPLETE.",
                 "schema": {
                   "type": "string"
                 }
@@ -4134,7 +4140,13 @@
                 }
               },
               "X-Philter-Review": {
-                "description": "leftovers when the document's leftover check found something.",
+                "description": "leftovers when the document's leftover check found something, and warnings when its redaction reported warnings about the policy, separated by \", \".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Philter-Warnings": {
+                "description": "The number of warnings about the policy the redaction reported, such as a column rule whose header matches no column of an Excel or CSV document, which leaves that column to unlistedColumns. Absent when there are none. Each warning holds only values from the policy, never document content. Only once the document is COMPLETE.",
                 "schema": {
                   "type": "string"
                 }
@@ -4452,7 +4464,7 @@
                 }
               },
               "X-Philter-Review": {
-                "description": "The reasons the request is flagged for human review, separated by \", \": sampled when the policy's config.review.samplingRate selected it, and leftovers when the policy's leftover check found something. Absent when neither applies. A queued document is selected when it is accepted, so the 202 reports sampled; leftovers is on its status and download responses. A response without it has not been checked by anyone: it still needs validating.",
+                "description": "The reasons the request is flagged for human review, separated by \", \": sampled when the policy's config.review.samplingRate selected it, leftovers when the policy's leftover check found something, and warnings when the redaction reported warnings about the policy. Absent when none applies. A queued document is selected when it is accepted, so the 202 reports sampled; leftovers and warnings are on its status and download responses. A response without it has not been checked by anyone: it still needs validating.",
                 "schema": {
                   "type": "string"
                 }
@@ -4946,13 +4958,19 @@
                 }
               },
               "X-Philter-Review": {
-                "description": "The reasons the request is flagged for human review, separated by \", \": sampled when the policy's config.review.samplingRate selected it, and leftovers when the policy's leftover check found something. Absent when neither applies. A queued document is selected when it is accepted, so the 202 reports sampled; leftovers is on its status and download responses. A response without it has not been checked by anyone: it still needs validating.",
+                "description": "The reasons the request is flagged for human review, separated by \", \": sampled when the policy's config.review.samplingRate selected it, leftovers when the policy's leftover check found something, and warnings when the redaction reported warnings about the policy. Absent when none applies. A queued document is selected when it is accepted, so the 202 reports sampled; leftovers and warnings are on its status and download responses. A response without it has not been checked by anyone: it still needs validating.",
                 "schema": {
                   "type": "string"
                 }
               },
               "X-Philter-Signature": {
                 "description": "An ES256 JWT binding the SHA-256 hash of the response body. Present when output signing is enabled or the request asked for it with sign=true; verify it with GET /api/signing-key. Only text responses are signed.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Philter-Warnings": {
+                "description": "The number of warnings about the policy the redaction reported, such as a column rule whose header matches no column of an Excel or CSV document, which leaves that column to unlistedColumns. Absent when there are none. Each warning holds only values from the policy, never document content.",
                 "schema": {
                   "type": "string"
                 }
@@ -5009,7 +5027,7 @@
                 }
               },
               "X-Philter-Review": {
-                "description": "The reasons the request is flagged for human review, separated by \", \": sampled when the policy's config.review.samplingRate selected it, and leftovers when the policy's leftover check found something. Absent when neither applies. A queued document is selected when it is accepted, so the 202 reports sampled; leftovers is on its status and download responses. A response without it has not been checked by anyone: it still needs validating.",
+                "description": "The reasons the request is flagged for human review, separated by \", \": sampled when the policy's config.review.samplingRate selected it, leftovers when the policy's leftover check found something, and warnings when the redaction reported warnings about the policy. Absent when none applies. A queued document is selected when it is accepted, so the 202 reports sampled; leftovers and warnings are on its status and download responses. A response without it has not been checked by anyone: it still needs validating.",
                 "schema": {
                   "type": "string"
                 }

@@ -24,8 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The response headers that report what a redaction found beyond its output: the leftover check, and for an email
- * message, what was left uninspected or taken out. None carries a matched value or a filename.
+ * The response headers that report what a redaction found beyond its output: the leftover check, warnings about the
+ * policy, and for an email message, what was left uninspected or taken out. None carries a matched value or a
+ * filename.
  */
 public final class ResultHeaders {
 
@@ -39,9 +40,16 @@ public final class ResultHeaders {
     /** Counts of what an email message's redaction left uninspected or removed. */
     public static final String EMAIL_REPORT = "X-Philter-Email-Report";
 
+    /**
+     * The number of warnings about the policy, such as a column rule whose header matches no column. Absent when
+     * there are none.
+     */
+    public static final String WARNINGS = "X-Philter-Warnings";
+
     /** The X-Philter-Review reasons. */
     public static final String REVIEW_SAMPLED = "sampled";
     public static final String REVIEW_LEFTOVERS = "leftovers";
+    public static final String REVIEW_WARNINGS = "warnings";
 
     private ResultHeaders() {
     }
@@ -102,12 +110,30 @@ public final class ResultHeaders {
         return String.join(", ", counts);
     }
 
-    /** The X-Philter-Review value for the reasons that apply, or null when none does. */
-    public static String review(final boolean sampled, final boolean leftovers) {
-        if (sampled && leftovers) {
-            return REVIEW_SAMPLED + ", " + REVIEW_LEFTOVERS;
+    /**
+     * The {@link #WARNINGS} value for a result: the number of its warnings, or null when it has none. Only a document
+     * result has warnings, such as an Excel or CSV document's column rule that matched no column.
+     */
+    public static String warnings(final AbstractFilterResult result) {
+        if (!(result instanceof BinaryDocumentFilterResult binary) || binary.getWarnings().isEmpty()) {
+            return null;
         }
-        return sampled ? REVIEW_SAMPLED : leftovers ? REVIEW_LEFTOVERS : null;
+        return Integer.toString(binary.getWarnings().size());
+    }
+
+    /** The X-Philter-Review value for the reasons that apply, in this order, or null when none does. */
+    public static String review(final boolean sampled, final boolean leftovers, final boolean warnings) {
+        final List<String> reasons = new ArrayList<>();
+        if (sampled) {
+            reasons.add(REVIEW_SAMPLED);
+        }
+        if (leftovers) {
+            reasons.add(REVIEW_LEFTOVERS);
+        }
+        if (warnings) {
+            reasons.add(REVIEW_WARNINGS);
+        }
+        return reasons.isEmpty() ? null : String.join(", ", reasons);
     }
 
 }

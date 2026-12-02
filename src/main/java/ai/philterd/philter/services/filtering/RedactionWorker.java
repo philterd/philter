@@ -187,7 +187,7 @@ public class RedactionWorker {
 
             // Returned on the job's status and download responses, as a synchronous response carries them.
             final PendingDocumentDataService.ResultReport report = new PendingDocumentDataService.ResultReport(
-                    ResultHeaders.leftovers(result), ResultHeaders.emailReport(result));
+                    ResultHeaders.leftovers(result), ResultHeaders.emailReport(result), ResultHeaders.warnings(result));
             if (!pendingDocumentDataService.markComplete(job.getId(), job.getUserId(), job.getClaimToken(), output, report)) {
                 LOGGER.warn("Discarding stale completion for document {}", job.getDocumentId());
                 return;

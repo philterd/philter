@@ -21,10 +21,11 @@ public class ApiDocumentationConfig {
     private static final String SIGNATURE = ai.philterd.philter.services.signing.SigningService.SIGNATURE_HEADER;
     private static final String SIGNED = "An ES256 JWT binding the SHA-256 hash of the response body. Present when output signing is enabled or the request asked for it with sign=true; verify it with GET /api/signing-key.";
     private static final String REVIEW = "The reasons the request is flagged for human review, separated by \", \": sampled "
-            + "when the policy's config.review.samplingRate selected it, and leftovers when the policy's leftover check found "
-            + "something. Absent when neither applies. A queued document is selected when it is accepted, so the 202 reports "
-            + "sampled; leftovers is on its status and download responses. A response without it has not been checked by "
-            + "anyone: it still needs validating.";
+            + "when the policy's config.review.samplingRate selected it, leftovers when the policy's leftover check found "
+            + "something, and warnings when the redaction reported warnings about the policy. Absent when none applies. A "
+            + "queued document is selected when it is accepted, so the 202 reports sampled; leftovers and warnings are on its "
+            + "status and download responses. A response without it has not been checked by anyone: it still needs "
+            + "validating.";
     private static final String LEFTOVERS = ai.philterd.philter.services.filtering.ResultHeaders.LEFTOVERS;
     private static final String LEFTOVERS_DESCRIPTION = "Present when the policy's leftover check was called for: the number of "
             + "values still detectable in the redacted output, or not-checked when nothing was checked: the output has no "
@@ -38,6 +39,12 @@ public class ApiDocumentationConfig {
             + "uninspected-attachments=N, uninspected-inline-images=N, removed-attachments=N, removed-inline-images=N, "
             + "dropped-signatures=N, followed by unchecked-attachments=N when the leftover check ran, counting redacted "
             + "attachments whose output could not be read or whose own check failed. No filenames.";
+
+    private static final String WARNINGS = ai.philterd.philter.services.filtering.ResultHeaders.WARNINGS;
+    private static final String WARNINGS_DESCRIPTION = "The number of warnings about the policy the redaction reported, "
+            + "such as a column rule whose header matches no column of an Excel or CSV document, which leaves that column "
+            + "to unlistedColumns. Absent when there are none. Each warning holds only values from the policy, never "
+            + "document content.";
 
     @Bean
     public OpenApiCustomizer apiWireContracts() {
@@ -203,6 +210,7 @@ public class ApiDocumentationConfig {
             // A queued document's check runs after the 202, so these are on its status and download responses.
             header(filter, "200", LEFTOVERS, LEFTOVERS_DESCRIPTION);
             header(filter, "200", EMAIL_REPORT, EMAIL_REPORT_DESCRIPTION);
+            header(filter, "200", WARNINGS, WARNINGS_DESCRIPTION);
             headers(filter, "202", "Location", "X-Effective-Configuration-SHA256");
             retry(filter, "429", "Account async queue capacity reached.");
             retry(filter, "503", "Global queue capacity reached, admission contention wait (500 ms) exhausted, or recovery required.");
@@ -219,8 +227,10 @@ public class ApiDocumentationConfig {
                     op(api, "/api/documents/{documentId}", "get")}) {
                 header(completed, "200", LEFTOVERS, LEFTOVERS_DESCRIPTION + " Only once the document is COMPLETE.");
                 header(completed, "200", EMAIL_REPORT, EMAIL_REPORT_DESCRIPTION);
+                header(completed, "200", WARNINGS, WARNINGS_DESCRIPTION + " Only once the document is COMPLETE.");
                 header(completed, "200", ai.philterd.philter.api.controllers.FilterApiController.REVIEW_HEADER,
-                        "leftovers when the document's leftover check found something.");
+                        "leftovers when the document's leftover check found something, and warnings when its redaction "
+                                + "reported warnings about the policy, separated by \", \".");
             }
             for (String path : new String[]{"/api/ledger/{documentId}/export", "/api/contexts/{name}/entries/export"}) {
                 headers(op(api, path, "get"), "200", "Content-Disposition");

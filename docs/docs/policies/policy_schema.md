@@ -360,6 +360,7 @@ Additional date strategy properties:
 | `shiftDays` | integer | `0` | Days to shift. |
 | `shiftMonths` | integer | `0` | Months to shift. |
 | `shiftYears` | integer | `0` | Years to shift. |
+| `shiftKey` | object | none | Shift by an offset computed from an identifier of the subject under a secret key: `filter` or `classification`, `key`, `minDays`, `maxDays`, `whenMissing`, and `whenAmbiguous`. See [Shifting dates by an identifier](filters/common_filters/dates.md#shifting-dates-by-an-identifier). |
 | `futureDates` | boolean | `false` | For `RELATIVE`, describe a future date relatively (for example "in 3 months") instead of redacting it. |
 
 ### Conditions

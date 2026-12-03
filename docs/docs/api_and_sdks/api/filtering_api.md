@@ -37,6 +37,7 @@ The types of sensitive information found and how each type is redacted is determ
 * `Authorization` - The value should be set to `Bearer <token>` where `<token>` is your API key.
 * `Content-Type` - `text/plain`, `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (Word), `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (Excel), `application/rtf` or `text/rtf` (RTF), `text/csv` (CSV), `message/rfc822` (`.eml`), or `application/vnd.ms-outlook` (`.msg`).
 * `Accept` - For an email message, `.eml` or `.msg`, `message/rfc822` or `*/*`; for an RTF document, `application/rtf` or `*/*`; for a CSV document, `text/csv` or `*/*`. For a PDF, Word, Excel, RTF, CSV, or email document, `application/json` returns its redacted text instead of the document; see [Text output](#text-output). Any other value is refused with `406 Not Acceptable`.
+* `X-Philter-Shift-Key` - **Synchronous requests only.** Optional. The value a date filter's [`shiftKey`](../../policies/filters/common_filters/dates.md#shifting-dates-by-an-identifier) computes its offset from, such as a subject's ID from a database row, in place of an identifier found in the document. Surrounding whitespace is removed, and a blank value is ignored. It is refused with `400 Bad Request` on a queued document, since the value would be stored with it (send `async=false`), and for a policy with no `shiftKey`, since it would not be used. Philter does not write the value to the audit log, the application log, the ledger, or a context.
 
 ### Request Size
 

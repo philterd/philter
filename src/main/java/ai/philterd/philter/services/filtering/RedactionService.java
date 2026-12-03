@@ -375,6 +375,7 @@ public class RedactionService {
         if (pagePolicies != null && mimeType != MimeType.APPLICATION_PDF) {
             throw new BadRequestException(PagePolicyRequest.PARAMETER + " applies only to PDF documents.");
         }
+        refuseUnusedShiftKey(phileasPolicy, pagePolicies != null && pagePolicies.shiftKey(), options);
 
         // Initialize the contextCache. It is created per request and must be closed before returning
         // so that, when backed by Valkey/Redis, its connection pool is released rather than leaked.
@@ -662,6 +663,30 @@ public class RedactionService {
         refuseLeftoverCheckIfOff(gson.fromJson(effective.policyJson(), Policy.class), options);
     }
 
+    static final String SHIFT_KEY_UNUSED = "X-Philter-Shift-Key gives the value a date filter's keyed shift computes "
+            + "its offset from, but the policy has no SHIFT strategy with a shiftKey, so the value would not be used. "
+            + "Omit the header, or add a shiftKey to the policy's date strategy.";
+
+    /**
+     * Refuses a shift key value under a policy, and page policies, with no keyed date shift, so no caller thinks its
+     * dates were shifted by it. The message does not repeat the value.
+     */
+    static void refuseUnusedShiftKey(final Policy policy, final boolean pagePolicyHasShiftKey, final FilterOptions options) {
+        if (options != null && options.getShiftKeyValue() != null && !hasShiftKey(policy) && !pagePolicyHasShiftKey) {
+            throw new BadRequestException(SHIFT_KEY_UNUSED);
+        }
+    }
+
+    /** Whether one of the policy's date strategies has a shiftKey, the only place Phileas reads one. */
+    static boolean hasShiftKey(final Policy policy) {
+        if (policy.getIdentifiers() == null || policy.getIdentifiers().getDate() == null
+                || policy.getIdentifiers().getDate().getDateFilterStrategies() == null) {
+            return false;
+        }
+        return policy.getIdentifiers().getDate().getDateFilterStrategies().stream()
+                .anyMatch(strategy -> strategy != null && strategy.getShiftKey() != null);
+    }
+
     private static LeftoverCheck.Mode leftoverCheckMode(final Policy policy) {
         if (policy.getConfig() == null || policy.getConfig().getReview() == null) {
             return LeftoverCheck.Mode.OFF;
@@ -746,8 +771,12 @@ public class RedactionService {
         return new RedactionCache.CachedPolicy(policyEntity.getPolicy(), policyEntity.getRevision());
     }
 
-    /** Page sets' policies for Phileas, the version of each for the response, and each by its span label for the ledger. */
-    private record PagePolicies(PdfPagePolicies phileas, List<AppliedPagePolicy> applied, Map<String, AppliedPolicy> byLabel) {
+    /**
+     * Page sets' policies for Phileas, the version of each for the response, each by its span label for the ledger, and
+     * whether one of them has a keyed date shift.
+     */
+    private record PagePolicies(PdfPagePolicies phileas, List<AppliedPagePolicy> applied, Map<String, AppliedPolicy> byLabel,
+                                boolean shiftKey) {
     }
 
     // The current version of each requested page set's policy, or null when none was requested.
@@ -773,6 +802,7 @@ public class RedactionService {
         final PdfPagePolicies phileas = new PdfPagePolicies();
         final List<AppliedPagePolicy> applied = new java.util.ArrayList<>();
         final Map<String, AppliedPolicy> byLabel = new java.util.HashMap<>();
+        boolean shiftKey = false;
         for (final PagePolicySnapshot snapshot : snapshots) {
             final Policy policy = gson.fromJson(snapshot.policyJson(), Policy.class);
             final String refusal = PolicyLoadCheck.shared().refusal(policy);
@@ -786,8 +816,9 @@ public class RedactionService {
             final AppliedPolicy appliedPolicy = new AppliedPolicy(snapshot.name(), snapshot.version(), snapshot.contentHash());
             applied.add(new AppliedPagePolicy(snapshot.pages(), appliedPolicy));
             byLabel.put(snapshot.pages(), appliedPolicy);
+            shiftKey |= hasShiftKey(policy);
         }
-        return new PagePolicies(phileas, List.copyOf(applied), Map.copyOf(byLabel));
+        return new PagePolicies(phileas, List.copyOf(applied), Map.copyOf(byLabel), shiftKey);
     }
 
     /**

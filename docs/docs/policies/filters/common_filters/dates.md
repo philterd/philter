@@ -60,8 +60,78 @@ The following filter strategy options are available for the `SHIFT` filter strat
 | `shiftMonths`  | The number of months to shift the date. Can be a negative or positive integer. Defaults to `0` if not specified.  | `0`           |
 | `shiftYears`   | The number of years to shift the date. Can be a negative or positive integer. Defaults to `0` if not specified.   | `0`           |
 | `shiftRandom`  | When `true`, shift the date by a random number of days, months, and years instead of `shiftDays`, `shiftMonths`, and `shiftYears`. | `false`       |
+| `shiftKey`     | Shift each date by an offset computed from an identifier of the document's subject, such as an SSN or medical record number, under a secret key. See [Shifting dates by an identifier](#shifting-dates-by-an-identifier). Cannot be combined with `shiftDays`, `shiftMonths`, `shiftYears`, or `shiftRandom`. | None |
 
 With `shiftRandom` and the default `replacementScope` of `DOCUMENT`, one random shift is drawn for each document and every date in it is moved by the same number of days, so dates keep their order and the days between them within the document. Each document gets its own shift. With a `replacementScope` of `CONTEXT`, one random shift is drawn for the context and every date redacted in it is moved by the same number of days, so dates keep their order and the days between them across documents. Philter keeps a `CONTEXT`-scoped shift with the context: clearing the context's mappings keeps it, and deleting the context removes it. See [Random date shifts](../../../redaction/replacement_scope.md#random-date-shifts).
+
+#### Shifting dates by an identifier
+
+With `shiftKey`, every date is moved by an offset computed with HMAC-SHA256 from an identifier of the document's subject under a secret key. The same identifier and key give the same offset in every document, on every request, and on every Philter instance with the same key, so a patient's dates stay consistent across documents redacted at different times while different patients' dates move by different amounts.
+
+| Option          | Description | Default Value |
+|-----------------|-------------|---------------|
+| `filter`        | The filter whose values identify the subject: `ssn`, `itin`, `canadaSin`, `medicalRecordNumber`, `healthPlanMemberId`, `mbi`, `driversLicense`, or `passportNumber`. It must be configured in the policy's `identifiers`. | None |
+| `classification`| In place of `filter`, the `classification` of a custom identifier in the policy's `identifiers`. | None |
+| `key`           | The secret key, or `env:NAME` to read it from an environment variable. | None (required) |
+| `minDays`       | The fewest days a date is moved, at least 1. | None (required) |
+| `maxDays`       | The most days a date is moved, at least `minDays`. | None (required) |
+| `whenMissing`   | What to do with a date when no identifier is found with it. `REDACT` is the only value. | `REDACT` |
+| `whenAmbiguous` | What to do with a date when two or more different identifiers are found with it: `REDACT`, or `FIRST` to use the first one found. | `REDACT` |
+
+A policy that breaks these rules, or whose `key` names an environment variable that is not allowed or not set, is refused with `400 Bad Request` when it is saved. Detection is probabilistic: if the identifier is not found, or a second value is found, the dates are redacted under the default `whenMissing` and `whenAmbiguous` rather than shifted by the wrong offset. An identifier counts for the dates in its part of the document: the whole document, including an email's attachments, except that each row of a CSV document or an Excel worksheet is a part of its own. The offset depends only on the normalized identifier, the key, `minDays`, and `maxDays`, so a job outside Philter with the key can shift structured data to match; Phileas's date filter documentation gives the steps.
+
+**The key.** Keep the key out of the policy: name it as `env:NAME` and list `NAME` in [`POLICY_ALLOWED_ENV_KEYS`](../../../settings.md#environment-variables-in-a-policy). Every Philter instance that redacts one data set needs the same key, or a subject's dates move by different amounts on different instances. With Docker Compose, set both in the `philter` service's `environment`, with the key itself in `.env`, which Docker Compose reads:
+
+```yaml
+services:
+  philter:
+    environment:
+      POLICY_ALLOWED_ENV_KEYS: DATE_SHIFT_KEY
+      DATE_SHIFT_KEY: ${DATE_SHIFT_KEY:?Set DATE_SHIFT_KEY in .env}
+```
+
+**The subject's identifier from the caller.** When the identifier is not in the text, as for a notes column whose rows carry a person ID in another column, send it with the request in the `X-Philter-Shift-Key` header of [`POST /api/filter`](../../../api_and_sdks/api/filtering_api.md#headers). It is used in place of any identifier found in the document, with surrounding whitespace removed and no other normalization. It is a header, not a query parameter, so it is not written to access logs, and Philter does not write it to the audit log, the application log, the ledger, or a context. It is refused with `400 Bad Request` on a queued document, since the value would be stored with the document until it is redacted (send `async=false`), and for a policy with no `shiftKey`, since it would not be used.
+
+**What the shift reveals.** Anyone who knows one of a subject's original dates, such as a date of birth, can work out that subject's offset and restore all of their dates, though not anyone else's. Anyone with the key and a subject's identifier can compute the offset, and the same key links a subject's records across every data set shifted with it. Use a different key for data sets that must not be linked, and when that matters more than keeping the intervals between dates, use `REDACT` or `TRUNCATE`.
+
+The following policy redacts SSNs and shifts every date by 30 to 365 days, forward or back, by an offset computed from the SSN in the same document, with the key read from `DATE_SHIFT_KEY`:
+
+```
+{
+   "identifiers": {
+      "ssn": {
+         "ssnFilterStrategies": [
+            {
+               "strategy": "REDACT"
+            }
+         ]
+      },
+      "date": {
+         "dateFilterStrategies": [
+            {
+               "strategy": "SHIFT",
+               "shiftKey": {
+                  "filter": "ssn",
+                  "key": "env:DATE_SHIFT_KEY",
+                  "minDays": 30,
+                  "maxDays": 365
+               }
+            }
+         ]
+      }
+   }
+}
+```
+
+To shift a row's dates by a person ID held in another column:
+
+```
+curl -k -X POST "https://localhost:8080/api/filter?p=keyed-dates" \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: text/plain" \
+  -H "X-Philter-Shift-Key: P-1001" \
+  --data "Seen on 03/15/2020, follow-up on 04/02/2020."
+```
 
 ### Conditions
 

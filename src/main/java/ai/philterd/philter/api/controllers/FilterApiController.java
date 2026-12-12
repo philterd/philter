@@ -125,6 +125,25 @@ public class FilterApiController extends AbstractApiController {
                     + "change that; with mode off, leftover_check=true is refused with 400. The result is in "
                     + "X-Philter-Leftovers, or for a queued document on its status and download responses.";
 
+    /**
+     * The value a date filter's keyed shift (a SHIFT strategy with a shiftKey) computes its offset from, in place of an
+     * identifier found in the document. A header, not a query parameter, since it may itself be an identifier, such as
+     * a medical record number, and query strings are written to access logs.
+     */
+    public static final String SHIFT_KEY_HEADER = "X-Philter-Shift-Key";
+
+    /** Documented in ApiDocumentationConfig, since the header is read from the request rather than bound. */
+    public static final String SHIFT_KEY_HEADER_DESCRIPTION =
+            "Optional, synchronous requests only. The value a date filter's SHIFT strategy with a shiftKey computes its "
+                    + "offset from, such as a subject's ID from a database row, in place of an identifier found in the "
+                    + "document. Surrounding whitespace is removed, and a blank value is ignored. Refused with 400 on a "
+                    + "queued document, since the value would be stored with it, and for a policy with no shiftKey, "
+                    + "since it would not be used. The value is not written to the audit log, the application log, the "
+                    + "ledger, or a context.";
+
+    static final String SHIFT_KEY_QUEUED = SHIFT_KEY_HEADER + " applies only to synchronous requests, since a queued "
+            + "document would store the value until it is redacted. Add async=false, or omit the header.";
+
     private static final String FAIRNESS_KEY_PARAMETER =
             "Optional, asynchronous requests only. Documents queued by one account with different fairness keys take "
                     + "turns, as different accounts do. The key is opaque to Philter: use an internal identifier, such as "
@@ -186,6 +205,7 @@ public class FilterApiController extends AbstractApiController {
 
         rejectSigningRequest(sign);
         rejectFairnessKey(async, fairnessKey);
+        rejectShiftKey(async, request);
         rejectMetadata(request);
 
         final String userId = apiKeyEntity.getUserId();
@@ -199,9 +219,9 @@ public class FilterApiController extends AbstractApiController {
         }
 
         final RedactionOutcome outcome = pagePolicies.isEmpty()
-                ? redactionService.filter(policyName, userId, context, body, MimeType.APPLICATION_PDF, filename, options(leftoverCheck))
+                ? redactionService.filter(policyName, userId, context, body, MimeType.APPLICATION_PDF, filename, options(leftoverCheck, request))
                 : redactionService.filter(policyName, userId, context, body, MimeType.APPLICATION_PDF, filename, pagePolicies,
-                        options(leftoverCheck));
+                        options(leftoverCheck, request));
         final BinaryDocumentFilterResult binaryDocumentFilterResult = (BinaryDocumentFilterResult) outcome.result();
 
         return ResponseEntity.status(HttpStatus.OK)
@@ -248,6 +268,7 @@ public class FilterApiController extends AbstractApiController {
 
         rejectSigningRequest(sign);
         rejectFairnessKey(async, fairnessKey);
+        rejectShiftKey(async, request);
         rejectMetadata(request);
 
         final String userId = apiKeyEntity.getUserId();
@@ -261,9 +282,9 @@ public class FilterApiController extends AbstractApiController {
         }
 
         final RedactionOutcome outcome = pagePolicies.isEmpty()
-                ? redactionService.filter(policyName, userId, context, body, MimeType.APPLICATION_PDF, filename, options(leftoverCheck))
+                ? redactionService.filter(policyName, userId, context, body, MimeType.APPLICATION_PDF, filename, options(leftoverCheck, request))
                 : redactionService.filter(policyName, userId, context, body, MimeType.APPLICATION_PDF, filename, pagePolicies,
-                        options(leftoverCheck));
+                        options(leftoverCheck, request));
         final BinaryDocumentFilterResult binaryDocumentFilterResult = (BinaryDocumentFilterResult) outcome.result();
 
         return ResponseEntity.status(HttpStatus.OK)
@@ -522,6 +543,7 @@ public class FilterApiController extends AbstractApiController {
 
         rejectSigningRequest(sign);
         rejectFairnessKey(async, fairnessKey);
+        rejectShiftKey(async, request);
         rejectMetadata(request);
 
         final String userId = apiKeyEntity.getUserId();
@@ -532,7 +554,7 @@ public class FilterApiController extends AbstractApiController {
         }
 
         final RedactionOutcome outcome = redactionService.filter(policyName, userId, context, body, mimeType, filename,
-                options(leftoverCheck));
+                options(leftoverCheck, request));
         final BinaryDocumentFilterResult binaryDocumentFilterResult = (BinaryDocumentFilterResult) outcome.result();
 
         return ResponseEntity.status(HttpStatus.OK)
@@ -593,6 +615,7 @@ public class FilterApiController extends AbstractApiController {
 
         rejectSigningRequest(sign);
         rejectFairnessKey(async, fairnessKey);
+        rejectShiftKey(async, request);
 
         final String userId = apiKeyEntity.getUserId();
 
@@ -608,7 +631,7 @@ public class FilterApiController extends AbstractApiController {
                     fairnessKey, pagePolicies, leftoverCheck, metadata);
         }
 
-        final FilterOptions options = TextOutput.options(options(leftoverCheck), metadata);
+        final FilterOptions options = TextOutput.options(options(leftoverCheck, request), metadata);
         final RedactionOutcome outcome = pagePolicies.isEmpty()
                 ? redactionService.filter(policyName, userId, context, body, mimeType, filename, options)
                 : redactionService.filter(policyName, userId, context, body, mimeType, filename, pagePolicies, options);
@@ -684,7 +707,7 @@ public class FilterApiController extends AbstractApiController {
         final String userId = apiKeyEntity.getUserId();
 
         final RedactionOutcome outcome = redactionService.filter(policyName, userId, context, body.getBytes(StandardCharsets.UTF_8),
-                MimeType.TEXT_PLAIN, filename, options(leftoverCheck));
+                MimeType.TEXT_PLAIN, filename, options(leftoverCheck, request));
         final TextFilterResult textFilterResult = (TextFilterResult) outcome.result();
 
         // The id it was recorded under, so GET /api/ledger/{documentId} resolves it.
@@ -737,6 +760,19 @@ public class FilterApiController extends AbstractApiController {
         if (!FairnessKeys.isValid(fairnessKey)) {
             throw new BadRequestException("fairness_key must be 1 to " + FairnessKeys.MAX_LENGTH
                     + " characters of letters, digits, '.', '_', ':' and '-'.");
+        }
+    }
+
+    /** The request's {@link #SHIFT_KEY_HEADER} value without surrounding whitespace, or null when it is absent or blank. */
+    static String shiftKeyValue(final HttpServletRequest request) {
+        final String value = request.getHeader(SHIFT_KEY_HEADER);
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    /** A queued document would store the shift key value with it until it is redacted, so it is refused there. */
+    private static void rejectShiftKey(final boolean async, final HttpServletRequest request) {
+        if (async && shiftKeyValue(request) != null) {
+            throw new BadRequestException(SHIFT_KEY_QUEUED);
         }
     }
 
@@ -897,6 +933,11 @@ public class FilterApiController extends AbstractApiController {
 
     private static FilterOptions options(final boolean leftoverCheck) {
         return FilterOptions.defaults().withLeftoverCheck(leftoverCheck);
+    }
+
+    /** As {@link #options(boolean)}, with the request's {@link #SHIFT_KEY_HEADER} value, for a synchronous request. */
+    private static FilterOptions options(final boolean leftoverCheck, final HttpServletRequest request) {
+        return options(leftoverCheck).withShiftKeyValue(shiftKeyValue(request));
     }
 
     /** Builds the response headers that report the applied policy name, version, and content hash. */

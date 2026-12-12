@@ -4716,6 +4716,14 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "description": "Optional, synchronous requests only. The value a date filter's SHIFT strategy with a shiftKey computes its offset from, such as a subject's ID from a database row, in place of an identifier found in the document. Surrounding whitespace is removed, and a blank value is ignored. Refused with 400 on a queued document, since the value would be stored with it, and for a policy with no shiftKey, since it would not be used. The value is not written to the audit log, the application log, the ledger, or a context.",
+            "name": "X-Philter-Shift-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5020,7 +5028,7 @@
             }
           },
           "400": {
-            "description": "Invalid request, malformed or unparseable PDF, password-protected PDF, PDF without pages, unreadable Word or Excel document, unreadable RTF document, a CSV document not valid in its policy's config.csv encoding, unreadable or encrypted email message, sign=true on a PDF, Word, Excel, RTF, CSV, or email request, or an invalid page_policy: malformed, overlapping another, beyond the PDF's last page, or on a request that is not a PDF.",
+            "description": "Invalid request, malformed or unparseable PDF, password-protected PDF, PDF without pages, unreadable Word or Excel document, unreadable RTF document, a CSV document not valid in its policy's config.csv encoding, unreadable or encrypted email message, sign=true on a PDF, Word, Excel, RTF, CSV, or email request, X-Philter-Shift-Key on a queued document or for a policy with no shiftKey, or an invalid page_policy: malformed, overlapping another, beyond the PDF's last page, or on a request that is not a PDF.",
             "content": {
               "application/json": {
                 "schema": {

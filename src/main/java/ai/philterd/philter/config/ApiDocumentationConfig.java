@@ -136,7 +136,7 @@ public class ApiDocumentationConfig {
             op(api, "/api/audit/export", "get").getResponses().get("200").setContent(content("text/csv", new StringSchema()));
             op(api, "/api/documents", "get").getResponses().putIfAbsent("404", new ApiResponse().description("Owner unavailable or inaccessible."));
             final Operation filter = op(api, "/api/filter", "post");
-            filter.getResponses().get("400").setDescription("Invalid request, malformed or unparseable PDF, password-protected PDF, PDF without pages, unreadable Word or Excel document, unreadable RTF document, a CSV document not valid in its policy's config.csv encoding, unreadable or encrypted email message, sign=true on a PDF, Word, Excel, RTF, CSV, or email request, or an invalid page_policy: malformed, overlapping another, beyond the PDF's last page, or on a request that is not a PDF.");
+            filter.getResponses().get("400").setDescription("Invalid request, malformed or unparseable PDF, password-protected PDF, PDF without pages, unreadable Word or Excel document, unreadable RTF document, a CSV document not valid in its policy's config.csv encoding, unreadable or encrypted email message, sign=true on a PDF, Word, Excel, RTF, CSV, or email request, X-Philter-Shift-Key on a queued document or for a policy with no shiftKey, or an invalid page_policy: malformed, overlapping another, beyond the PDF's last page, or on a request that is not a PDF.");
             filter.getResponses().get("413").setDescription("Request body, resolved configuration (1 MiB), encrypted async record, a Word or Excel document's decompressed size or entry count, an RTF document's size or group nesting depth, a CSV document's rows, fields per row, or field length, or an email message's size, attachment size, attachment count, or nesting depth exceeds its limit.");
             filter.setOperationId("filter");
             filter.setSummary("Redact text, a PDF, a Word document, an Excel workbook, an RTF document, a CSV document, or an email message.");
@@ -191,6 +191,10 @@ public class ApiDocumentationConfig {
                     .description(ai.philterd.philter.api.controllers.FilterApiController.PAGE_POLICY_PARAMETER)
                     .schema(new ArraySchema().items(new StringSchema()))
                     .style(io.swagger.v3.oas.models.parameters.Parameter.StyleEnum.FORM).explode(true));
+            filter.addParametersItem(new io.swagger.v3.oas.models.parameters.HeaderParameter()
+                    .name(ai.philterd.philter.api.controllers.FilterApiController.SHIFT_KEY_HEADER)
+                    .description(ai.philterd.philter.api.controllers.FilterApiController.SHIFT_KEY_HEADER_DESCRIPTION)
+                    .schema(new StringSchema()));
             for (String status : new String[]{"200", "202"}) {
                 header(filter, status, ai.philterd.philter.api.controllers.FilterApiController.PAGE_POLICIES_HEADER,
                         "PDF only, when page_policy is given: the policy and version that redacted each page set, as "

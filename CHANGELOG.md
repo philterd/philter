@@ -14,6 +14,14 @@ Uses Phileas 4.7.0.
 
 ### Added
 
+- **Keyed date shifting:** a date filter's `SHIFT` strategy accepts Phileas's `shiftKey`, which moves every
+  date by an offset computed with HMAC-SHA256 from an identifier of the subject, such as an SSN or medical
+  record number, under a secret key ([#239](https://github.com/philterd/philter/issues/239)). The key can be
+  read from an environment variable listed in `POLICY_ALLOWED_ENV_KEYS`. A synchronous `POST /api/filter`
+  can pass the subject's identifier in the `X-Philter-Shift-Key` header, used in place of one found in the
+  document. Philter does not write the value to the audit log, the application log, the ledger, or a
+  context. The header is refused with `400` on a queued document and for a policy with no `shiftKey`. See
+  [Shifting dates by an identifier](docs/docs/policies/filters/common_filters/dates.md#shifting-dates-by-an-identifier).
 - **Text output:** `POST /api/filter` with `Accept: application/json` returns a PDF, Word, Excel, RTF,
   CSV, or email document's redacted text as JSON in place of the redacted document
   ([#228](https://github.com/philterd/philter/issues/228)): segments in document order, each with a

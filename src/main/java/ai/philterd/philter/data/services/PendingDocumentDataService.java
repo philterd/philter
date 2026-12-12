@@ -84,8 +84,8 @@ public interface PendingDocumentDataService {
     boolean beginPublication(final String id, final String claimToken);
 
     /** What a completed redaction reports beyond its output: the response header values, each null when absent. */
-    record ResultReport(String leftovers, String emailReport) {
-        public static final ResultReport NONE = new ResultReport(null, null);
+    record ResultReport(String leftovers, String emailReport, String warnings) {
+        public static final ResultReport NONE = new ResultReport(null, null, null);
     }
 
     default boolean markComplete(final String id, final String userId, final String claimToken, final byte[] output) {

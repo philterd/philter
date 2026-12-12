@@ -222,6 +222,28 @@ class DocumentsApiControllerTest {
     }
 
     @Test
+    void aDocumentWithWarningsReportsThemOnItsStatusAndDownload() throws Exception {
+        final String documentId = "doc-warnings";
+        final PendingDocumentEntity entity = new PendingDocumentEntity();
+        entity.setDocumentId(documentId);
+        entity.setStatus(PendingDocumentEntity.STATUS_COMPLETE);
+        entity.setOutputMimeType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        entity.setOutput("redacted".getBytes());
+        entity.setLeftovers("1");
+        entity.setWarnings("2");
+        when(pendingDocumentDataService.findOneByDocumentIdAndUserId(documentId, userId)).thenReturn(entity);
+
+        for (final String path : List.of("/api/documents/" + documentId + "/status", "/api/documents/" + documentId)) {
+            mockMvc.perform(get(path).header("Authorization", AUTH_HEADER))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string("X-Philter-Warnings", "2"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string("X-Philter-Review", "leftovers, warnings"));
+        }
+    }
+
+    @Test
     void deleteQueriesByOwningUserId() throws Exception {
         final String documentId = "doc-3";
         when(pendingDocumentDataService.deleteByDocumentIdAndUserId(documentId, userId)).thenReturn(1L);

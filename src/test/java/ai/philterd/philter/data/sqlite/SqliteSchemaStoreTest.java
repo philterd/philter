@@ -135,7 +135,7 @@ class SqliteSchemaStoreTest {
         database.write(connection -> Sql.update(connection,
                 "INSERT INTO pending_documents (id, user_id, document_id, status) VALUES (?, ?, ?, ?)", "j1", "u1", "d1", "COMPLETE"));
 
-        final List<Migration> migrations = SqliteMigrations.all(database);
+        final List<Migration> migrations = SqliteMigrations.all(database).subList(0, 3);
         assertEquals(4, new SchemaMigrator(new SqliteSchemaStore(database, migrations), migrations, Duration.ofSeconds(5)).migrate());
 
         final String row = database.read(connection -> Sql.first(connection, "SELECT document_id, text_metadata "
@@ -147,6 +147,26 @@ class SqliteSchemaStoreTest {
     }
 
     @Test
+    void aVersionFourDatabaseGetsTheWarningsColumnAndKeepsItsJobs() throws Exception {
+        final List<Migration> versionFour = SqliteMigrations.all(database).subList(0, 3);
+        assertEquals(4, new SchemaMigrator(new SqliteSchemaStore(database, versionFour), versionFour, Duration.ofSeconds(5)).migrate());
+        database.write(connection -> Sql.update(connection,
+                "INSERT INTO pending_documents (id, user_id, document_id, status, leftovers) VALUES (?, ?, ?, ?, ?)",
+                "j1", "u1", "d1", "COMPLETE", "2"));
+
+        final List<Migration> migrations = SqliteMigrations.all(database);
+        assertEquals(5, new SchemaMigrator(new SqliteSchemaStore(database, migrations), migrations, Duration.ofSeconds(5)).migrate());
+
+        final String row = database.read(connection -> Sql.first(connection, "SELECT document_id, leftovers, warnings "
+                + "FROM pending_documents WHERE id = ?", r -> r.string("document_id") + "," + r.string("leftovers") + ","
+                + r.string("warnings"), "j1"));
+        assertEquals("d1,2,null", row);
+
+        // It can run again, as after stopping before its version was recorded.
+        migrations.get(3).apply();
+    }
+
+    @Test
     void aVersionOneDatabaseGetsContextValuesAndKeepsItsContexts() {
         final SqliteSchemaStore store = new SqliteSchemaStore(database, List.of());
         new SchemaMigrator(store, List.of(), Duration.ofSeconds(5)).migrate();
@@ -154,7 +174,7 @@ class SqliteSchemaStoreTest {
                 "c1", "u1", "claims"));
 
         final List<Migration> migrations = SqliteMigrations.all(database);
-        assertEquals(4, new SchemaMigrator(new SqliteSchemaStore(database, migrations), migrations, Duration.ofSeconds(5)).migrate());
+        assertEquals(5, new SchemaMigrator(new SqliteSchemaStore(database, migrations), migrations, Duration.ofSeconds(5)).migrate());
 
         final SqliteContextDataService contexts = new SqliteContextDataService(database, null, null, null);
         assertTrue(contexts.findOneByNameAndUserId("claims", "u1").getValues().isEmpty());

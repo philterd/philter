@@ -22,6 +22,13 @@ Uses Phileas 4.7.0.
   document. Philter does not write the value to the audit log, the application log, the ledger, or a
   context. The header is refused with `400` on a queued document and for a policy with no `shiftKey`. See
   [Shifting dates by an identifier](docs/docs/policies/filters/common_filters/dates.md#shifting-dates-by-an-identifier).
+- **Column rule warnings:** a column rule whose `header` matches no column of an Excel or CSV document
+  is reported on the response ([#224](https://github.com/philterd/philter/issues/224)). Such a rule does
+  nothing, and with `unlistedColumns: ignore` the column it was meant for is returned unchanged.
+  `X-Philter-Warnings` has the number of warnings, and `X-Philter-Review` includes `warnings`, after
+  `sampled` and `leftovers` when they apply. A queued document stores the count and reports both on its
+  status and download responses. Neither is sent when there are no warnings. Adds a database migration
+  (schema version 5). See [Column rules](docs/docs/redaction/redacting_documents.md#column-rules).
 - **Text output:** `POST /api/filter` with `Accept: application/json` returns a PDF, Word, Excel, RTF,
   CSV, or email document's redacted text as JSON in place of the redacted document
   ([#228](https://github.com/philterd/philter/issues/228)): segments in document order, each with a

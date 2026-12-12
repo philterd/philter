@@ -130,6 +130,27 @@ public interface PendingDocumentDataServiceContract extends StorageContract {
     }
 
     @Test
+    default void pendingDocumentAResultReportIsKeptWithTheDocument() {
+        final String owner = RecordIds.newId();
+        final String reported = submit(owner, new byte[]{1});
+        final PendingDocumentEntity claim = storage().pendingDocuments().claimNextPending("worker");
+        assertTrue(storage().pendingDocuments().beginPublication(claim.getId(), claim.getClaimToken()));
+        assertTrue(storage().pendingDocuments().markComplete(claim.getId(), owner, claim.getClaimToken(), new byte[]{9},
+                new PendingDocumentDataService.ResultReport("2", null, "1")));
+        final String plain = submit(owner, new byte[]{2});
+        final PendingDocumentEntity next = storage().pendingDocuments().claimNextPending("worker");
+        assertTrue(storage().pendingDocuments().beginPublication(next.getId(), next.getClaimToken()));
+        assertTrue(storage().pendingDocuments().markComplete(next.getId(), owner, next.getClaimToken(), new byte[]{9}));
+
+        // Read by another instance, as after a restart.
+        final PendingDocumentDataService other = storage().anotherInstance().pendingDocuments();
+        final PendingDocumentEntity read = other.findOneByDocumentIdAndUserId(reported, owner);
+        assertEquals("2", read.getLeftovers());
+        assertEquals("1", read.getWarnings());
+        assertNull(other.findOneByDocumentIdAndUserId(plain, owner).getWarnings());
+    }
+
+    @Test
     default void pendingDocumentListingsCountAndPageWithoutRepeats() {
         final String owner = RecordIds.newId();
         for (int i = 0; i < 5; i++) {

@@ -2,7 +2,7 @@
 
 Philter can digitally sign the redacted text it returns so consumers can cryptographically verify that a response came from a specific Philter deployment, is bound to the exact policy that governed it, and has not been tampered with in transit.
 
-Signing is **disabled by default** and opt-in, with the [Settings API](api_and_sdks/api/settings_api.md). When enabled, every successful `POST /api/filter` (text) and `POST /api/explain` response carries a compact ES256 JWT in the `X-Philter-Signature` response header. PDF (binary) `POST /api/filter` responses are **not yet signed**; see [Which responses are signed?](#which-responses-are-signed) below.
+Signing is **disabled by default** and opt-in, with the [Settings API](api_and_sdks/api/settings_api.md). When enabled, every successful `POST /api/filter` (text) and `POST /api/explain` response carries a compact ES256 JWT in the `X-Philter-Signature` response header. Document `POST /api/filter` responses (PDF, Word, Excel, CSV, RTF, and email, including document-to-text output) are **not yet signed**; see [Which responses are signed?](#which-responses-are-signed) below.
 
 ## How It Works
 
@@ -107,7 +107,7 @@ X-Philter-Signature: <base64url header>.<base64url payload>.<base64url signature
 |----------|---------|-------|
 | `POST /api/filter` (text/plain) | Yes (200 only) | Signed when enabled, or when the request passes `sign=true`. |
 | `POST /api/explain` | Yes (200 only) | Signed when enabled, or when the request passes `sign=true`. |
-| `POST /api/filter` (PDF) | No | Not signed, with `async=true` (the default) or `async=false`; signing is planned for a future release (see [#72](https://github.com/philterd/philter/issues/72)). `sign=true` is refused with `400`, never answered unsigned. |
+| `POST /api/filter` (PDF, Word, Excel, CSV, RTF, `.eml`, `.msg`, and document-to-text output) | No | Not signed, with `async=true` (the default) or `async=false`; signing is planned for a future release (see [#72](https://github.com/philterd/philter/issues/72)). `sign=true` is refused with `400`, never answered unsigned. |
 | Error responses (4xx, 5xx) | Never | Error bodies are never signed. |
 
 ### Requesting a signature per request
@@ -140,7 +140,7 @@ attested.
 A signature produced by `sign=true` is identical in form to one produced by the admin setting and
 verifies the same way against `GET /api/signing-key`.
 
-The parameter is accepted only where a signature can actually be produced. `sign=true` on a PDF
+The parameter is accepted only where a signature can actually be produced. `sign=true` on a document
 request returns `400 Bad Request`, because silently returning an unsigned response to a caller that
 asked for a signed one is the failure mode this feature exists to avoid. `sign=false` is accepted
 everywhere, since it asks for nothing.

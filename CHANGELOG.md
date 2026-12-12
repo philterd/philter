@@ -10,10 +10,18 @@ This file is the source of truth for 4.0.0 and later: record every release entry
 
 ## [Unreleased]
 
-Uses Phileas 4.6.0.
+Uses Phileas 4.7.0.
 
 ### Added
 
+- **Keyed date shifting:** a date filter's `SHIFT` strategy accepts Phileas's `shiftKey`, which moves every
+  date by an offset computed with HMAC-SHA256 from an identifier of the subject, such as an SSN or medical
+  record number, under a secret key ([#239](https://github.com/philterd/philter/issues/239)). The key can be
+  read from an environment variable listed in `POLICY_ALLOWED_ENV_KEYS`. A synchronous `POST /api/filter`
+  can pass the subject's identifier in the `X-Philter-Shift-Key` header, used in place of one found in the
+  document. Philter does not write the value to the audit log, the application log, the ledger, or a
+  context. The header is refused with `400` on a queued document and for a policy with no `shiftKey`. See
+  [Shifting dates by an identifier](docs/docs/policies/filters/common_filters/dates.md#shifting-dates-by-an-identifier).
 - **Column rule warnings:** a column rule whose `header` matches no column of an Excel or CSV document
   is reported on the response ([#224](https://github.com/philterd/philter/issues/224)). Such a rule does
   nothing, and with `unlistedColumns: ignore` the column it was meant for is returned unchanged.

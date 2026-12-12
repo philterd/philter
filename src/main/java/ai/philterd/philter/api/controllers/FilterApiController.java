@@ -136,10 +136,14 @@ public class FilterApiController extends AbstractApiController {
     public static final String SHIFT_KEY_HEADER_DESCRIPTION =
             "Optional, synchronous requests only. The value a date filter's SHIFT strategy with a shiftKey computes its "
                     + "offset from, such as a subject's ID from a database row, in place of an identifier found in the "
-                    + "document. Surrounding whitespace is removed, and a blank value is ignored. Refused with 400 on a "
+                    + "document. Surrounding whitespace is removed, and a blank value is ignored. The value is not otherwise "
+                    + "normalized, unlike an identifier found in the text: send an SSN as digits only, for example, to "
+                    + "match the offset of the same SSN found in a document. It applies to every date in the document, "
+                    + "including every row of a CSV document or Excel worksheet, so send one subject per request. "
+                    + "Refused with 400 on a "
                     + "queued document, since the value would be stored with it, and for a policy with no shiftKey, "
                     + "since it would not be used. The value is not written to the audit log, the application log, the "
-                    + "ledger, or a context.";
+                    + "ledger, or a context, though a proxy in front of Philter may log request headers.";
 
     static final String SHIFT_KEY_QUEUED = SHIFT_KEY_HEADER + " applies only to synchronous requests, since a queued "
             + "document would store the value until it is redacted. Add async=false, or omit the header.";

@@ -86,7 +86,7 @@
         <jackson-2-bom.version>2.21.8</jackson-2-bom.version>
         <jedis-mock.version>1.1.11</jedis-mock.version>
         <mongo-java-server.version>1.47.0</mongo-java-server.version>
-        <mongodb.version>5.14.0</mongodb.version>
+        <mongodb.version>5.17.0</mongodb.version>
         <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
         <skipSqliteITs>false</skipSqliteITs>
         <!-- The integration tests run with SQLite storage: those that reach storage only through Philter's API. -->

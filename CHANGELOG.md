@@ -209,6 +209,12 @@ Uses Phileas 4.7.0.
   `X-Philter-Policy-Version` and the ledger report a new version only when an upgrade changes the
   policy or its description.
 
+### Security
+
+- **MongoDB Java driver:** updated to 5.17.0 for CVE-2026-129931, which could write credentials from
+  `MONGODB_CONNECTION_STRING` in clear text to generated and error output, and CVE-2026-129933, which
+  affects only SASL PLAIN authentication.
+
 ## [4.0.2] - 2026-11-17
 
 Dependency update. No behavior changes; still Java 25 and Phileas 4.5.0.

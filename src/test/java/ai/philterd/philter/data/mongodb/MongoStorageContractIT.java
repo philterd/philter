@@ -38,6 +38,8 @@ import ai.philterd.philter.data.contract.StorageEncryptionAndRecoveryContract;
 import ai.philterd.philter.data.contract.StorageUnderTest;
 import ai.philterd.philter.testutil.AbstractMongoIT;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 /** Runs every storage contract against the MongoDB implementation, on a fresh in-memory MongoDB for each test. */
 class MongoStorageContractIT extends AbstractMongoIT implements
@@ -72,6 +74,19 @@ class MongoStorageContractIT extends AbstractMongoIT implements
     @Override
     public StorageUnderTest storage() {
         return storage;
+    }
+
+    /**
+     * Not run here (#197). MongoDB applies each attempt's {@code $inc} and returns the document as of that update,
+     * which {@code MongoUserService.beginSignInAttempt} relies on. The in-memory MongoDB these tests use applies the
+     * updates one at a time but returns its stored document, not a copy, and encodes it after releasing its lock, so
+     * a later attempt's update can show in an earlier attempt's result and two attempts report the same count. The
+     * contract still runs against SQLite, and the sequential sign-in counting contracts still run here.
+     */
+    @Test
+    @Disabled("#197: the in-memory MongoDB cannot return each parallel findOneAndUpdate's own result")
+    @Override
+    public void userParallelSignInAttemptsAreAllCounted() {
     }
 
 }

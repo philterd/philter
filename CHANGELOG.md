@@ -135,12 +135,22 @@ Uses Phileas 4.7.0.
 - **Database schema version 2:** the first start migrates the database, adding where contexts keep
   their values. Back up first, and replace every 4.0.x instance together: Philter 4.0.x does not start
   on a migrated database. See [Upgrading](docs/docs/upgrading.md#upgrading-within-4x).
-- **Detection and output for existing policies:** Phileas 4.6.0 changes what some filters detect and
-  how overlapping spans are replaced. For example, the currency filter now detects amounts written with
-  a currency name, such as `100 dollars`, and the street address filter finds an address only within
-  one line ([#210](https://github.com/philterd/philter/issues/210)). Each page of a PDF is now read once, so the ledger no longer
-  records duplicate entries for pages after the first. See the
+- **Detection and output for existing policies:** Phileas 4.6.0 and 4.7.0 change what some filters
+  detect and how overlapping spans are replaced. For example, the currency filter now detects amounts
+  written with a currency name, such as `100 dollars`, and the street address filter finds an address
+  only within one line ([#210](https://github.com/philterd/philter/issues/210)). Each page of a PDF is
+  now read once, so the ledger no longer records duplicate entries for pages after the first. Phileas
+  4.7.0 detects more: SSNs, ITINs, EINs, and SINs with dots between the groups or spaces around the
+  hyphens, IBANs of every country, more card networks and card numbers of 12 to 19 digits, and tracking
+  numbers in the groups carriers print. Two or more SSNs written with nothing between them are now
+  redacted one span per SSN, so `123-45-6789123-45-6789` becomes `{{{REDACTED-ssn}}}{{{REDACTED-ssn}}}`
+  instead of one replacement. See the
   [Phileas release notes](https://github.com/philterd/phileas/blob/main/RELEASE_NOTES.md).
+- **Birth and death date conditions only on `date`:** a policy that uses `token is "birthdate"`,
+  `"deathdate"`, or `"birthdate or deathdate"`, or the same with `is not`, on any filter other than
+  `date` is refused with `400 Bad Request` when it is saved, and a policy already saved with one is
+  refused when a request uses it. Before, the condition was accepted on other filters. Move such a
+  condition to the `date` filter before upgrading.
 - **Output for policies with the default `DOCUMENT` replacement scope:** every occurrence of a value in
   one document now gets the same replacement, where each occurrence got its own
   ([#230](https://github.com/philterd/philter/issues/230)). This applies to `RANDOM_REPLACE`, to a

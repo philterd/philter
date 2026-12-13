@@ -24,8 +24,9 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * A document's redacted text in place of the redacted document: the JSON a request with {@code Accept:
- * application/json} gets, synchronously or as a queued document's download. It holds Phileas's segments and, when
- * the leftover check ran, its result. It never holds spans, which carry the original values.
+ * application/json} gets, synchronously or as a queued document's download. It holds Phileas's segments, the leftover
+ * check's result when it ran, and the number of warnings about the policy when there are any. It never holds spans,
+ * which carry the original values.
  */
 public final class TextOutput {
 
@@ -54,6 +55,9 @@ public final class TextOutput {
         json.add("segments", gson.toJsonTree(result.getText().getSegments()));
         if (ResultHeaders.leftovers(result) != null) {
             json.add("leftoverCheck", gson.toJsonTree(result.getLeftoverCheck()));
+        }
+        if (!result.getWarnings().isEmpty()) {
+            json.addProperty("warningCount", result.getWarnings().size());
         }
         return gson.toJson(json).getBytes(StandardCharsets.UTF_8);
     }

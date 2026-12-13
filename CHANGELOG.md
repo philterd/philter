@@ -27,7 +27,8 @@ Uses Phileas 4.7.0.
   nothing, and with `unlistedColumns: ignore` the column it was meant for is returned unchanged.
   `X-Philter-Warnings` has the number of warnings, and `X-Philter-Review` includes `warnings`, after
   `sampled` and `leftovers` when they apply. A queued document stores the count and reports both on its
-  status and download responses. Neither is sent when there are no warnings. Adds a database migration
+  status and download responses. Neither is sent when there are no warnings. Text output
+  (`Accept: application/json`) also has the count in its JSON as `warningCount`. Adds a database migration
   (schema version 5). See [Column rules](docs/docs/redaction/redacting_documents.md#column-rules).
 - **Text output:** `POST /api/filter` with `Accept: application/json` returns a PDF, Word, Excel, RTF,
   CSV, or email document's redacted text as JSON in place of the redacted document

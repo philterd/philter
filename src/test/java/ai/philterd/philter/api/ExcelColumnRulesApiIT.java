@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -272,6 +273,40 @@ class ExcelColumnRulesApiIT {
             assertEquals("1", response.headers().firstValue("X-Philter-Warnings").orElse(null), path);
             assertEquals("warnings", response.headers().firstValue("X-Philter-Review").orElse(null), path);
         }
+    }
+
+    @Test
+    @DisplayName("Text output has the warnings' count as warningCount, synchronously and in a queued document's download")
+    void textOutputHasTheWarningCount() throws Exception {
+        assertEquals(201, savePolicy("unmatched-text", UNMATCHED_RULE).statusCode());
+        final HttpResponse<byte[]> response = redactToText("?p=unmatched-text&async=false", workbook("Patients", PATIENTS));
+        assertEquals(200, response.statusCode(), text(response));
+        assertEquals(1, gson.fromJson(text(response), JsonObject.class).get("warningCount").getAsInt(), text(response));
+        assertEquals("1", response.headers().firstValue("X-Philter-Warnings").orElse(null));
+
+        final HttpResponse<byte[]> accepted = redactToText("?p=unmatched-text", workbook("Patients", PATIENTS));
+        assertEquals(202, accepted.statusCode(), text(accepted));
+        final String documentId = gson.fromJson(text(accepted), JsonObject.class).get("documentId").getAsString();
+        assertEquals("COMPLETE", awaitStatus(documentId).get("status").getAsString());
+        final HttpResponse<byte[]> download = send(authenticated("/api/documents/" + documentId).GET().build());
+        assertEquals(200, download.statusCode(), text(download));
+        assertEquals(1, gson.fromJson(text(download), JsonObject.class).get("warningCount").getAsInt(), text(download));
+    }
+
+    @Test
+    @DisplayName("Text output has no warningCount when every column rule matches a column")
+    void textOutputWithoutWarningsHasNoWarningCount() throws Exception {
+        assertEquals(201, savePolicy("matched-text", RULES).statusCode());
+        final HttpResponse<byte[]> response = redactToText("?p=matched-text&async=false", workbook("Patients", PATIENTS));
+        assertEquals(200, response.statusCode(), text(response));
+        final JsonObject json = gson.fromJson(text(response), JsonObject.class);
+        assertTrue(json.has("segments"), text(response));
+        assertFalse(json.has("warningCount"), text(response));
+    }
+
+    private HttpResponse<byte[]> redactToText(final String query, final byte[] workbook) throws Exception {
+        return send(authenticated("/api/filter" + query).header("Content-Type", XLSX).header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(workbook)).build());
     }
 
 }

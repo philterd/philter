@@ -234,6 +234,8 @@ The same request with a CSV document (`Content-Type: text/csv`) returns one segm
 
 When the policy's [leftover check](../../policies/filter_policies.md#leftover-check) runs, it scans the returned text, `X-Philter-Leftovers` reports its result, and the JSON has `leftoverCheck`, as `/api/explain` returns it. Each finding's `segment` is the label of the segment it is in, and its `characterStart` and `characterEnd` are offsets into that segment's text. No finding carries its text.
 
+When the redaction reports warnings about the policy, such as a [column rule](../../redaction/redacting_documents.md#column-rules) whose `header` matches no column, the JSON has `warningCount`, the same number as `X-Philter-Warnings`. It is absent when there are none.
+
 The JSON holds no spans, since a span carries the original value; use [`/api/explain`](#explain) for spans. Text output is asynchronous by default, as for the document: the `202 Accepted` response is the same, and the [download](documents_api.md#download) returns the JSON. `sign=true` is refused with `400 Bad Request`, as for the document.
 
 ## Explain

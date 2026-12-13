@@ -308,7 +308,10 @@ public class ApiDocumentationConfig {
                                         "characterStart", new IntegerSchema(), "characterEnd", new IntegerSchema(),
                                         "confidence", new NumberSchema())))
                         .description("Present when the policy's leftover check ran. Each finding's position is in its "
-                                + "segment's text. No finding carries its text."));
+                                + "segment's text. No finding carries its text."),
+                "warningCount", new IntegerSchema().description("The number of warnings about the policy, as in "
+                        + "X-Philter-Warnings, such as a column rule whose header matches no column. Absent when there "
+                        + "are none."));
         schema.description("The document's redacted text in place of the document. It holds no spans.");
         return schema;
     }

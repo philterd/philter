@@ -4874,6 +4874,11 @@
                           }
                         }
                       }
+                    },
+                    "warningCount": {
+                      "description": "The number of warnings about the policy, as in X-Philter-Warnings, such as a column rule whose header matches no column. Absent when there are none.",
+                      "type": "integer",
+                      "format": "int32"
                     }
                   }
                 }

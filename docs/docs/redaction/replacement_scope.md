@@ -102,7 +102,7 @@ The shift applies to every subject redacted in the context. If one known origina
 Replacement scope is distinct from **[disambiguation scope](disambiguation.md)**, despite the similar document and context wording:
 
 * **Replacement scope** (this page) is set **per filter strategy** in the policy and controls whether *generated replacements* are reused across documents.
-* **Disambiguation scope** is set **on the context**, with its `disambiguationScope` setting (`document` or `context`), and controls whether Philter shares *entity-type disambiguation* knowledge across documents to improve detection accuracy.
+* **Disambiguation scope** is set **on the context**, with its `disambiguationScope` setting (`document` or `context`), and controls whether Philter shares *entity-type disambiguation* knowledge across documents. See its [known limitation](../other_features/span_disambiguation.md).
 
 ## See Also
 

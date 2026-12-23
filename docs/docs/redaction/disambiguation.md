@@ -10,13 +10,15 @@ During redaction, disambiguation can be performed at the document or context lev
 
 ### Entity Type Disambiguation
 
+> **Known limitation:** entity type disambiguation does not yet improve results reliably, and the `context` scope has no effect on the type chosen. See [Span Disambiguation](../other_features/span_disambiguation.md).
+
 Entity type disambiguation is a specific form of disambiguation that uses contextual information to determine the correct entity type when multiple types are possible. This feature can be enabled or disabled at the [context level](contexts.md).
 
 When enabled for a context, Philter will utilize the context's accumulated knowledge to improve the accuracy of entity type identification across all documents processed within that context.
 
 The option between disambiguation at the document level and the context level is called **disambiguation scope** and is configured on the [context](contexts.md), not in the policy, with its `disambiguationScope` setting: `document` (the default) or `context`. See the [Contexts API](../api_and_sdks/api/contexts_api.md#create-a-context). See [Span Disambiguation](../other_features/span_disambiguation.md).
 
-When disambiguation is performed on the context level, you can think of Philter as "getting smarter" over time. Philter learns from unambiguous spans (text that only one filter claimed) by recording the surrounding words as an example of that type, then compares future competing spans against this accumulated knowledge. As more documents are processed under a context, the engine has more examples to draw on, which can lead to more accurate redactions. A brand-new context has no examples yet, so its first decisions fall back to a deterministic default and improve as examples accumulate.
+When disambiguation is performed on the context level, Philter is intended to improve over time. It learns from unambiguous spans (text that only one filter claimed) by recording the surrounding words as an example of that type, then compares future competing spans against this accumulated knowledge. As more documents are processed under a context, the engine has more examples to draw on, which is intended to give more accurate types. A brand-new context has no examples yet, so its first decisions fall back to a deterministic default and improve as examples accumulate.
 
 Disambiguation at the document level is generally more efficient and can be used in cases where you have a small number of documents to redact.
 

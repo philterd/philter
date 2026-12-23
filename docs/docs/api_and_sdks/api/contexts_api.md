@@ -97,7 +97,7 @@ A JSON object. The settings use the names [Get Context Details](#get-context-det
 * `entityTypeDisambiguation` (optional, default: `false`) - Whether to enable entity type disambiguation for this context.
 * `disambiguationScope` (optional, default: `document`) - What [span disambiguation](../../other_features/span_disambiguation.md) learns from, when `entityTypeDisambiguation` is enabled. Case does not matter.
     * `document` - Each document is disambiguated on its own, from what Philter learns in that document. Nothing is stored.
-    * `context` - What Philter learns is stored in Philter's database and used for every later document redacted in the context, up to `MAX_VECTORS_PER_CONTEXT` vectors. Stored vectors are kept if the scope or disambiguation changes, and deleted when the context is [emptied](#empty-a-context) or deleted.
+    * `context` - What Philter learns is stored in Philter's database and used for every later document redacted in the context, up to `MAX_VECTORS_PER_CONTEXT` vectors. This does not yet affect the type chosen; see the [known limitation](../../other_features/span_disambiguation.md). Stored vectors are kept if the scope or disambiguation changes, and deleted when the context is [emptied](#empty-a-context) or deleted.
 * `ledger` (optional, default: `false`) - Whether to enable the redaction ledger for this context.
 
 The name and settings are not accepted as query parameters, and a request that sends one there is refused with `400`.

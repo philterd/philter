@@ -16,9 +16,11 @@ Enabling this is covered in detail, along with the strategy interactions and the
 
 ### Entity Type Disambiguation
 
-Entity type disambiguation helps resolve ambiguity when the identical piece of text is identified as more than one entity type. For example, a nine-digit number could be claimed by both the SSN filter and a custom identifier filter. When enabled for a context, Philter compares the words surrounding the text against what it has learned for each candidate type in that context and keeps the most likely one. This uses a vector-based comparison of the surrounding words (not a machine learning model). By default it learns within each document; with the context's `disambiguationScope` set to `context`, what it learns is kept and it improves as more text is processed in the same context. See [Span Disambiguation](../other_features/span_disambiguation.md) for details.
+> **Known limitation:** entity type disambiguation does not yet improve results reliably, and the `context` scope has no effect on the type chosen. See [Span Disambiguation](../other_features/span_disambiguation.md).
 
-This feature is optional and can be enabled or disabled on a per-context basis. Enabling disambiguation can improve the accuracy of redaction in complex documents where entity types are frequently ambiguous.
+Entity type disambiguation helps resolve ambiguity when the identical piece of text is identified as more than one entity type. For example, a nine-digit number could be claimed by both the SSN filter and a custom identifier filter. When enabled for a context, Philter compares the words surrounding the text against what it has learned for each candidate type in that context and keeps the most likely one. This uses a vector-based comparison of the surrounding words (not a machine learning model). By default it learns within each document; with the context's `disambiguationScope` set to `context`, what it learns is kept and used for later text in the same context. See [Span Disambiguation](../other_features/span_disambiguation.md) for details.
+
+This feature is optional and can be enabled or disabled on a per-context basis. It is intended for documents where entity types are frequently ambiguous.
 
 ## Managing Contexts
 

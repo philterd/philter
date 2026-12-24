@@ -21,8 +21,10 @@ import ai.philterd.phileas.PhileasConfiguration;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.model.filtering.TextFilterResult;
+import ai.philterd.phileas.policy.FPE;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.filters.filtering.PlainTextFilterService;
+import ai.philterd.phileas.utils.Encryption;
 import ai.philterd.philter.audit.AuditEventPublisher;
 import ai.philterd.philter.data.mongodb.MongoIds;
 import ai.philterd.philter.services.cache.ContextCache;
@@ -58,6 +60,7 @@ class FpeRedactionIT extends AbstractMongoIT {
 
     private static final String SSN = "123-45-6789";
     private static final String SSN_DIGITS = "123456789";
+    private static final String VIN = "1HGCM82633A004352";
 
     // A real FF3-1 key and its derived tweak, mirroring what RedactionService injects per user.
     private static final String FPE_KEY = EncryptionService.generateFpeKey();
@@ -105,13 +108,29 @@ class FpeRedactionIT extends AbstractMongoIT {
         assertEquals(SSN_DIGITS, recoveredDigits, "the FPE output must decrypt back to the original SSN");
     }
 
+    @Test
+    void fpeReplacementOfAValueWithLettersIsReversible() throws Exception {
+
+        final String replacement = replacementOf(redact("The VIN is " + VIN + " on file."), FilterType.VIN);
+
+        assertNotEquals(VIN, replacement, "the VIN must be encrypted, not left in place");
+        assertTrue(replacement.matches("\\d[A-Z]{4}\\d{5}[A-Z]\\d{6}"),
+                "letters must stay letters and digits must stay digits (got: " + replacement + ")");
+
+        // The same call POST /api/reidentify makes. Before Phileas 4.6.0 it returned a wrong value, with no error.
+        assertEquals(VIN, Encryption.formatPreservingDecrypt(new FPE(FPE_KEY, FPE_TWEAK), replacement),
+                "the FPE output must decrypt back to the original VIN");
+    }
+
     // ---- helpers ---------------------------------------------------------------------------------
 
     private TextFilterResult redact(final String text) throws Exception {
 
         // The policy supplies no fpe object, so PolicyResolver injects the managed key+tweak exactly as
         // RedactionService does in production.
-        final String policyJson = "{\"identifiers\":{\"ssn\":{\"ssnFilterStrategies\":[{\"strategy\":\"FPE_ENCRYPT_REPLACE\"}]}}}";
+        final String policyJson = "{\"identifiers\":{"
+                + "\"ssn\":{\"ssnFilterStrategies\":[{\"strategy\":\"FPE_ENCRYPT_REPLACE\"}]},"
+                + "\"vin\":{\"vinFilterStrategies\":[{\"strategy\":\"FPE_ENCRYPT_REPLACE\"}]}}}";
         final Policy policy = new PolicyResolver(new Gson(), null).resolve(policyJson, null, FPE_KEY, FPE_TWEAK);
 
         final Properties properties = new Properties();

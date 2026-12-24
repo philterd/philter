@@ -140,8 +140,11 @@ class CurrencyAndStreetAddressFiltersApiIT {
                 redact("address", "1600 Pennsylvania Avenue NW, 12B Elm St. Apt 4, PO Box 1234, P.O. Box 56, Post Office Box 789"));
         assertEquals("42 Broadway, Hauptstrasse 5, RR 2 Box 15", redact("address", "42 Broadway, Hauptstrasse 5, RR 2 Box 15"),
                 "addresses without a street type, in other formats, or on rural routes are not reported");
-        // As the page warns: a street type is an ordinary word here, and the period after it is part of the span.
-        assertEquals("Walked {{{REDACTED-street-address}}}", redact("address", "Walked 5 miles down the path."));
+        // As the page warns: a street type is an ordinary word here.
+        assertEquals("Walked {{{REDACTED-street-address}}}.", redact("address", "Walked 5 miles down the path."),
+                "the period after a full street type is not part of the span");
+        assertEquals("Mail it to {{{REDACTED-street-address}}} by Friday", redact("address", "Mail it to 4567 Oak Ave. by Friday"),
+                "the period after an abbreviated street type is part of the span");
     }
 
 }

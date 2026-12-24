@@ -13,7 +13,7 @@ It also detects PO boxes, such as `PO Box 1234`, `P.O. Box 56`, and `Post Office
 
 An address must be on one line: its parts may be separated by spaces and tabs, not line breaks. In a multi-line address block, the street line is detected, so in `214 Juniper Court` above `Cedar Falls, IA 50613` the filter reports `214 Juniper Court`. A unit alone on the next line, such as `Apt 4B` below `12 Pine Rd`, is included in the street's span. A line that holds more than a unit, such as `Room 5 is booked` below `12 Pine Rd`, is not, and the span is the street line alone.
 
-For example, in `Send it to 123 Main Street, Suite 100, Springfield, IL 62701`, the filter reports `123 Main Street, Suite 100`. The city, state, and ZIP code are not part of the span; use the [City](../locations/cities.md), [State](../locations/states.md), and [Zip Code](zip-codes.md) filters to detect them. A period directly after the street type is part of the span, since abbreviations such as `St.` end with one, so an address at the end of a sentence includes the sentence's period.
+For example, in `Send it to 123 Main Street, Suite 100, Springfield, IL 62701`, the filter reports `123 Main Street, Suite 100`. The city, state, and ZIP code are not part of the span; use the [City](../locations/cities.md), [State](../locations/states.md), and [Zip Code](zip-codes.md) filters to detect them. A period after an abbreviated street type, such as `St.` or `Ave.`, is part of the span, even when it also ends the sentence. A period after a full street type, such as `Street`, is not part of the span unless a unit with a number follows it, as in `123 Main Street. Apt 4B`.
 
 Not detected:
 

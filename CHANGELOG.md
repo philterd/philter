@@ -144,7 +144,9 @@ Uses Phileas 4.7.0.
   hyphens, IBANs of every country, more card networks and card numbers of 12 to 19 digits, and tracking
   numbers in the groups carriers print. Two or more SSNs written with nothing between them are now
   redacted one span per SSN, so `123-45-6789123-45-6789` becomes `{{{REDACTED-ssn}}}{{{REDACTED-ssn}}}`
-  instead of one replacement. See the
+  instead of one replacement. A street address no longer includes the period after a full street type,
+  so `123 Main Street.` becomes `{{{REDACTED-street-address}}}.`; the period after an abbreviation such
+  as `Ave.` is still redacted. See the
   [Phileas release notes](https://github.com/philterd/phileas/blob/main/RELEASE_NOTES.md).
 - **Birth and death date conditions only on `date`:** a policy that uses `token is "birthdate"`,
   `"deathdate"`, or `"birthdate or deathdate"`, or the same with `is not`, on any filter other than

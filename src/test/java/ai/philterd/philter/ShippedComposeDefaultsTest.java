@@ -100,6 +100,13 @@ class ShippedComposeDefaultsTest {
                     file + " names a different released version than docker-compose.release.yml");
         }
 
+        // Each version's documentation has to download that version's file, not whatever main has now.
+        final List<String> downloads = Pattern.compile("philterd/philter/([^/\\s]+)/docker-compose\\.release\\.yml")
+                .matcher(Files.readString(Path.of("docs/docs/quick_starts/quick_start_sqlite.md")))
+                .results().map(match -> match.group(1)).toList();
+        assertEquals(List.of(pinned.group(1)), downloads,
+                "the SQLite quick start downloads docker-compose.release.yml from a different version");
+
     }
 
 }

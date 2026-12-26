@@ -20,7 +20,7 @@ The command leaves an existing `.env` file as it is. Back up `.env`, and use the
 In the same directory, download the Compose file and start Philter:
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/philterd/philter/main/docker-compose.release.yml
+curl -fsSLO https://raw.githubusercontent.com/philterd/philter/4.0.2/docker-compose.release.yml
 docker compose -f docker-compose.release.yml up -d
 ```
 

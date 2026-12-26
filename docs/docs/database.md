@@ -12,7 +12,7 @@ Choose the storage with `STORAGE_TYPE` before Philter's first start. A deploymen
 | What to run | Nothing: the database is a file Philter creates, at `SQLITE_PATH`. | A MongoDB server, replica set, or managed service such as Atlas, at `MONGODB_CONNECTION_STRING`. |
 | Suits | Evaluations, small single-server deployments, edge devices, air-gapped hosts, and the cloud marketplace images. | Production deployments that need more than one instance, or that already run MongoDB. |
 | Backups | The database file, copied with SQLite's online backup. | MongoDB's own backup tools. |
-| Bundled Compose file | `docker-compose.yml` | `docker-compose.mongodb.yml` |
+| Bundled Compose file | `docker-compose.release.yml` (released image) or `docker-compose.yml` (built from source) | `docker-compose.mongodb.yml` |
 | [Philter Diffuse](diffuse.md) | Cannot read the PII counts yet; read them through the [PII Counts API](api_and_sdks/api/pii_counts_api.md). | Reads the PII counts from MongoDB. |
 
 Both keep the same data, encrypt the same fields with `PHILTER_ENCRYPTION_KEY`, record a [schema version](#schema-version-and-migrations), and never expire the redaction ledger, audit log, or legal holds on their own. Settings are in [Database Settings](settings.md#database-settings). The sections below describe MongoDB, then [SQLite](#sqlite) describes how SQLite storage differs.
@@ -203,12 +203,12 @@ Records are copied as stored. Every record keeps its id, timestamps, revisions, 
     java -jar philter.jar migrate-storage --to mongodb
     ```
 
-    With Docker, run the image with the data volume mounted, the same variables, and the command in place of the image's own (Docker Compose prefixes the bundled `docker-compose.yml`'s `philter-data` volume with the project name; `docker volume ls` shows the full name):
+    With Docker, run the image with the data volume mounted, the same variables, and the command in place of the image's own (Docker Compose prefixes the `philter-data` volume of the bundled Compose files with the project name; `docker volume ls` shows the full name). Replace `VERSION` with the version of Philter you run, since there is no `latest` tag:
 
     ```
     docker run --rm -v philter-data:/opt/philter/data \
         -e MONGODB_CONNECTION_STRING=mongodb://... -e PHILTER_ENCRYPTION_KEY=... \
-        philterd/philter java -jar /opt/philter/philter.jar migrate-storage --to mongodb
+        philterd/philter:VERSION java -jar /opt/philter/philter.jar migrate-storage --to mongodb
     ```
 4. **Start Philter** with `STORAGE_TYPE=mongodb`, the same `MONGODB_CONNECTION_STRING`, and the same `PHILTER_ENCRYPTION_KEY`. Keep the SQLite database until you have confirmed Philter works on MongoDB; going back means starting Philter on it again with `STORAGE_TYPE=sqlite`.
 

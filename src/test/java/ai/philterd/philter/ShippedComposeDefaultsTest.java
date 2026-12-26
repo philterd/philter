@@ -16,6 +16,7 @@
 package ai.philterd.philter;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -24,6 +25,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,7 +48,7 @@ class ShippedComposeDefaultsTest {
             "LEDGER_DELETION_ENABLED");
 
     @ParameterizedTest
-    @ValueSource(strings = {"docker-compose.yml", "docker-compose.mongodb.yml"})
+    @ValueSource(strings = {"docker-compose.yml", "docker-compose.mongodb.yml", "docker-compose.release.yml"})
     @DisplayName("The bundled compose files turn on nothing the application warns about")
     void theQuickStartShipsWithTheSecureDefaults(final String file) throws IOException {
 
@@ -79,6 +82,30 @@ class ShippedComposeDefaultsTest {
         assertTrue(Files.readString(compose).contains("ADMIN_CROSS_USER_ACCESS_ENABLED"),
                 "the compose file no longer mentions the setting; this check has stopped checking");
         assertEquals(0, checked, "these settings are expected to be commented out, not set to false");
+
+    }
+
+    @Test
+    @DisplayName("The documentation names the same released image as the Compose file")
+    void theDocumentationNamesTheReleasedVersion() throws IOException {
+
+        final Matcher pinned = Pattern.compile("image: philterd/philter:\\$\\{PHILTER_VERSION:-([0-9.]+)}")
+                .matcher(Files.readString(Path.of("docker-compose.release.yml")));
+        assertTrue(pinned.find(), "docker-compose.release.yml no longer names a default version");
+
+        for (final String file : List.of("README.md", "docs/docs/quick_starts/quick_start_sqlite.md")) {
+            final List<String> versions = Pattern.compile("philterd/philter:([0-9]+\\.[0-9]+\\.[0-9]+)")
+                    .matcher(Files.readString(Path.of(file))).results().map(match -> match.group(1)).distinct().toList();
+            assertEquals(List.of(pinned.group(1)), versions,
+                    file + " names a different released version than docker-compose.release.yml");
+        }
+
+        // Each version's documentation has to download that version's file, not whatever main has now.
+        final List<String> downloads = Pattern.compile("philterd/philter/([^/\\s]+)/docker-compose\\.release\\.yml")
+                .matcher(Files.readString(Path.of("docs/docs/quick_starts/quick_start_sqlite.md")))
+                .results().map(match -> match.group(1)).toList();
+        assertEquals(List.of(pinned.group(1)), downloads,
+                "the SQLite quick start downloads docker-compose.release.yml from a different version");
 
     }
 

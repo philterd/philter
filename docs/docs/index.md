@@ -13,6 +13,7 @@ To get going fast, jump to one of the Quick Starts:
 * [Philter Quick Start on AWS](quick_starts/quick_start_aws.md)
 * [Philter Quick Start on Google Cloud](quick_starts/quick_start_gcp.md)
 * [Philter Quick Start on Microsoft Azure](quick_starts/quick_start_azure.md)
+* [Philter Quick Start with SQLite](quick_starts/quick_start_sqlite.md), to run the Docker image on your own computer or server
 
 ## Open Source
 

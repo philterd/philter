@@ -1,0 +1,40 @@
+# Runs a released Philter image from Docker Hub, with SQLite storage: one Philter instance and no database server.
+# It needs only this file and a .env file with the two required keys, not a clone of the repository or a build. See
+# docs/docs/quick_starts/quick_start_sqlite.md.
+#   docker compose -f docker-compose.release.yml up -d
+# docker-compose.yml builds the image from source instead.
+
+# Its own project name, so its data volume is never shared with a build from source, which can be a newer version.
+name: philter-release
+
+services:
+
+  philter:
+    # There is no latest tag. At each release, update this version, the SQLite quick start, and README.md together.
+    # ShippedComposeDefaultsTest checks that they match. Before moving to a newer version, back up the database and .env.
+    image: philterd/philter:${PHILTER_VERSION:-4.0.2}
+    # The image is published for this platform only. On an ARM computer, Docker has to emulate it.
+    platform: linux/amd64
+    restart: unless-stopped
+    # The JVM takes 75% of this for its heap, and the person-name model needs room beside it.
+    mem_limit: ${PHILTER_MEMORY_LIMIT:-6g}
+    environment:
+      STORAGE_TYPE: sqlite
+      SQLITE_PATH: /opt/philter/data/philter.db
+      # Required, with no default. Back it up: changing or losing it orphans everything encrypted.
+      PHILTER_ENCRYPTION_KEY: ${PHILTER_ENCRYPTION_KEY:?Set it in .env, to the output of openssl rand -base64 32}
+      # The admin user's first API key, required until the admin has one.
+      PHILTER_BOOTSTRAP_API_KEY: ${PHILTER_BOOTSTRAP_API_KEY:?Set it in .env, to sk_ followed by the output of openssl rand -hex 16}
+      # Lets an administrator act on other users' data through the owner parameter. Off by default.
+      # ADMIN_CROSS_USER_ACCESS_ENABLED: true
+      # HTTPS with a self-signed certificate, so curl needs -k. See docs/docs/settings.md to use your own.
+      # SSL_KEYSTORE: /opt/philter/ssl/philter-cert.p12
+      # SSL_KEYSTORE_PASSWORD: ""
+    volumes:
+      # The SQLite database, kept when the container is recreated. Back it up; see docs/docs/database.md#sqlite.
+      - philter-data:/opt/philter/data
+    ports:
+      - "8080:8080"
+
+volumes:
+  philter-data:

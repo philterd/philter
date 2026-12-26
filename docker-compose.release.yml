@@ -10,7 +10,8 @@ name: philter-release
 services:
 
   philter:
-    # There is no latest tag. Before moving to a newer version, back up the database and .env.
+    # There is no latest tag. At each release, update this version, the SQLite quick start, and README.md together.
+    # ShippedComposeDefaultsTest checks that they match. Before moving to a newer version, back up the database and .env.
     image: philterd/philter:${PHILTER_VERSION:-4.0.2}
     # The image is published for this platform only. On an ARM computer, Docker has to emulate it.
     platform: linux/amd64

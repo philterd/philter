@@ -38,6 +38,8 @@ docker run -d --name philter --platform linux/amd64 --restart unless-stopped --m
   philterd/philter:4.0.2
 ```
 
+This volume is not the one Docker Compose uses, so changing from one method to the other starts with an empty database. Choose one and keep to it.
+
 ## Build Philter from source
 
 To run the code on your current branch instead, use a clone of the [Philter repository](https://github.com/philterd/philter). This needs Java 25 and Maven:

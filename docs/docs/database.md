@@ -203,12 +203,12 @@ Records are copied as stored. Every record keeps its id, timestamps, revisions, 
     java -jar philter.jar migrate-storage --to mongodb
     ```
 
-    With Docker, run the image with the data volume mounted, the same variables, and the command in place of the image's own (Docker Compose prefixes the bundled `docker-compose.yml`'s `philter-data` volume with the project name; `docker volume ls` shows the full name):
+    With Docker, run the image with the data volume mounted, the same variables, and the command in place of the image's own (Docker Compose prefixes the bundled `docker-compose.yml`'s `philter-data` volume with the project name; `docker volume ls` shows the full name). Replace `VERSION` with the version of Philter you run, since there is no `latest` tag:
 
     ```
     docker run --rm -v philter-data:/opt/philter/data \
         -e MONGODB_CONNECTION_STRING=mongodb://... -e PHILTER_ENCRYPTION_KEY=... \
-        philterd/philter java -jar /opt/philter/philter.jar migrate-storage --to mongodb
+        philterd/philter:VERSION java -jar /opt/philter/philter.jar migrate-storage --to mongodb
     ```
 4. **Start Philter** with `STORAGE_TYPE=mongodb`, the same `MONGODB_CONNECTION_STRING`, and the same `PHILTER_ENCRYPTION_KEY`. Keep the SQLite database until you have confirmed Philter works on MongoDB; going back means starting Philter on it again with `STORAGE_TYPE=sqlite`.
 

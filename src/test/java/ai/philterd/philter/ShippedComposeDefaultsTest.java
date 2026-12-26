@@ -45,7 +45,7 @@ class ShippedComposeDefaultsTest {
             "LEDGER_DELETION_ENABLED");
 
     @ParameterizedTest
-    @ValueSource(strings = {"docker-compose.yml", "docker-compose.mongodb.yml"})
+    @ValueSource(strings = {"docker-compose.yml", "docker-compose.mongodb.yml", "docker-compose.release.yml"})
     @DisplayName("The bundled compose files turn on nothing the application warns about")
     void theQuickStartShipsWithTheSecureDefaults(final String file) throws IOException {
 

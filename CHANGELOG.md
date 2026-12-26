@@ -14,6 +14,10 @@ Uses Phileas 4.7.0.
 
 ### Added
 
+- **Compose file for the released image:** `docker-compose.release.yml` runs a released Philter from Docker
+  Hub with SQLite storage, with no clone or build. The
+  [SQLite quick start](docs/docs/quick_starts/quick_start_sqlite.md) uses it, and now saves the generated
+  keys before starting Philter.
 - **Keyed date shifting:** a date filter's `SHIFT` strategy accepts Phileas's `shiftKey`, which moves every
   date by an offset computed with HMAC-SHA256 from an identifier of the subject, such as an SSN or medical
   record number, under a secret key ([#239](https://github.com/philterd/philter/issues/239)). The key can be
